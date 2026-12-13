@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>成語王國爭霸・雷伊 vs 露比</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --void:#0A0E1F; --panel:#131A34; --panel-2:#1B2447; --panel-3:#232E58;
+  --line:rgba(201,162,39,0.28); --line-soft:rgba(201,162,39,0.14);
+  --gold:#C9A227; --gold-bright:#EACD6B; --jade:#3FA796; --vermillion:#C1443D;
+  --ray:#4FA3FF; --ruby:#E0314B;
+  --ink:#F2EEDC; --ink-dim:#A6ACC9; --ink-faint:#6B7196;
+  --font-display:"DFKai-SB","BiauKai","Kaiti TC","STKaiti","KaiTi",serif;
+  --font-body:"PingFang TC","Microsoft JhengHei","Heiti TC","Noto Sans TC",sans-serif;
+  --font-mono:"Courier New",monospace;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{height:100%;}
+body{background:var(--void); color:var(--ink); font-family:var(--font-body); overflow:hidden; -webkit-tap-highlight-color:transparent;}
+#gl{position:fixed; inset:0; width:100%; height:100%; display:block; touch-action:none; z-index:0;}
+#ui{position:fixed; inset:0; z-index:1; pointer-events:none;}
+.hidden{display:none !important;}
+
+.brushed-btn{
+  font-family:var(--font-display); font-size:16px; letter-spacing:2px; color:var(--ink);
+  background:linear-gradient(180deg,var(--panel-2),var(--panel)); border:1px solid var(--line);
+  padding:12px 26px; cursor:pointer; transition:all .2s ease; pointer-events:auto;
+  clip-path:polygon(6px 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%,0 6px);
+}
+.brushed-btn:hover{border-color:var(--gold-bright); box-shadow:0 0 18px rgba(201,162,39,.35);}
+.brushed-btn.primary{background:linear-gradient(180deg,#E8C765,var(--gold)); color:#20160a; border-color:var(--gold-bright); font-weight:700;}
+.brushed-btn.ghost{background:rgba(10,14,31,.5);}
+.brushed-btn.small{padding:8px 16px; font-size:13px;}
+.brushed-btn:disabled{opacity:.35; cursor:not-allowed;}
+.eyebrow{font-family:var(--font-mono); font-size:11px; letter-spacing:4px; color:var(--gold); opacity:.9;}
+
+/* ---------- MENU ---------- */
+.screen{position:absolute; inset:0; display:none; flex-direction:column; align-items:center; overflow-y:auto; padding:26px 16px 36px; pointer-events:auto;}
+.screen.active{display:flex;}
+#s-menu{background:linear-gradient(180deg,rgba(10,14,31,.35),rgba(10,14,31,.82) 60%);}
+.menu-wrap{width:100%; max-width:600px; margin:auto; text-align:center;}
+.menu-title{font-family:var(--font-display); font-size:46px; letter-spacing:10px; margin-top:6px; text-shadow:0 0 26px rgba(234,205,107,.4);}
+.menu-sub{font-family:var(--font-mono); font-size:11px; letter-spacing:4px; color:var(--ink-dim); margin-top:8px;}
+.duel{display:flex; justify-content:center; align-items:stretch; gap:12px; margin:22px 0 6px;}
+.duel-card{flex:1; max-width:230px; padding:14px 10px; border-radius:6px; background:rgba(19,26,52,.82); border:1px solid var(--pc); box-shadow:0 0 22px -8px var(--pc);}
+.duel-card .glyph{font-size:44px; line-height:1; color:var(--pc);}
+.duel-card .nm{font-family:var(--font-display); font-size:24px; letter-spacing:4px; margin-top:6px;}
+.duel-card .tt{font-size:11px; letter-spacing:3px; color:var(--ink-dim); margin-top:2px;}
+.duel-vs{align-self:center; font-family:var(--font-display); font-size:22px; color:var(--gold-bright);}
+.rules{margin:16px auto 6px; text-align:left; font-size:13.5px; line-height:1.95; background:rgba(19,26,52,.82); border:1px solid var(--line); border-radius:4px; padding:14px 20px;}
+.rules b{color:var(--gold-bright); font-weight:400; font-family:var(--font-display); letter-spacing:1px;}
+.field-label{font-size:11px; letter-spacing:3px; color:var(--ink-faint); margin:14px 0 8px; text-align:left;}
+.chips{display:flex; flex-wrap:wrap; gap:8px;}
+.chip{font-size:13px; padding:7px 13px; border-radius:16px; cursor:pointer; color:var(--ink-dim); border:1px solid var(--line-soft); background:rgba(10,14,31,.5); font-family:var(--font-body); transition:all .15s;}
+.chip:hover{color:var(--ink); border-color:var(--line);}
+.chip.on{color:#20160a; background:var(--gold-bright); border-color:var(--gold-bright); font-weight:700;}
+.chip small{opacity:.7; margin-left:4px; font-size:11px;}
+.menu-actions{display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:24px;}
+.menu-meta{margin-top:14px; font-size:12px; color:var(--ink-faint); letter-spacing:1px; line-height:1.8;}
+
+/* ---------- HUD ---------- */
+#s-game{position:absolute; inset:0; pointer-events:none;}
+.hud{position:absolute; top:0; left:0; right:0; display:grid; grid-template-columns:1fr auto 1fr; gap:8px; padding:10px 12px; align-items:start;}
+.pcard{display:flex; align-items:center; gap:10px; padding:7px 12px; background:rgba(19,26,52,.78); border:1px solid var(--line-soft); border-radius:6px; backdrop-filter:blur(4px); transition:all .25s; max-width:230px; opacity:.75;}
+.pcard.right{flex-direction:row-reverse; justify-self:end; text-align:right;}
+.pcard.active{opacity:1; border-color:var(--pc); box-shadow:0 0 0 1px var(--pc), 0 0 24px -4px var(--pc);}
+.pcard .glyph{font-size:30px; color:var(--pc); line-height:1;}
+.pcard .pname{font-family:var(--font-display); font-size:19px; letter-spacing:3px;}
+.pcard .ptitle{font-size:10px; letter-spacing:2px; color:var(--ink-dim);}
+.pcard .pcount{font-family:var(--font-display); font-size:28px; color:var(--pc); min-width:30px; text-align:center;}
+.hud-center{text-align:center; min-width:150px; padding-top:4px;}
+.prog{display:flex; height:7px; background:rgba(255,255,255,.08); border-radius:4px; overflow:hidden; width:min(210px,32vw); margin:0 auto;}
+.prog i{display:block; height:100%; transition:width .5s ease;}
+.prog i:first-child{background:var(--ray);} .prog i:last-child{background:var(--ruby);} .prog span{flex:1;}
+.prog-text{font-size:11px; letter-spacing:1px; color:var(--ink-dim); margin-top:5px;}
+.exit-btn{pointer-events:auto; margin-top:6px; background:rgba(10,14,31,.55); color:var(--ink-faint); border:1px solid var(--line-soft); border-radius:12px; font-size:11px; padding:3px 10px; cursor:pointer; letter-spacing:1px;}
+.exit-btn:hover{color:var(--gold-bright);}
+
+.qpanel{
+  --pc:var(--ray);
+  position:absolute; left:50%; bottom:12px; transform:translateX(-50%); width:min(94%,700px); max-height:56vh; overflow-y:auto;
+  background:rgba(15,21,44,.93); border:1px solid var(--pc); border-radius:8px; padding:14px 16px 16px;
+  box-shadow:0 0 30px -8px var(--pc); backdrop-filter:blur(5px); pointer-events:auto;
+}
+.q-head{display:flex; align-items:center; gap:8px; margin-bottom:8px; font-family:var(--font-display); font-size:17px; letter-spacing:2px;}
+.q-dot{width:11px; height:11px; border-radius:50%; background:var(--pc); box-shadow:0 0 10px var(--pc);}
+.q-type{margin-left:auto; font-family:var(--font-mono); font-size:10px; letter-spacing:2px; color:var(--gold); border:1px solid var(--line); padding:2px 8px; border-radius:10px;}
+.q-timer{height:4px; background:rgba(255,255,255,.08); border-radius:2px; overflow:hidden; margin-bottom:10px;}
+.q-timer i{display:block; height:100%; width:100%; background:var(--pc);}
+.q-meaning{font-size:15.5px; line-height:1.75; text-align:center; margin-bottom:8px;}
+.q-blank{display:flex; justify-content:center; gap:8px; margin:6px 0 10px;}
+.q-blank .ch{width:46px; height:54px; display:flex; align-items:center; justify-content:center; font-family:var(--font-display); font-size:28px; border:1px solid #5C4A22; border-radius:3px; background:linear-gradient(180deg,#3A2E1A,#2B2311);}
+.q-blank .ch.gap{border:1.5px dashed var(--pc); background:transparent; color:var(--pc);}
+.q-options{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+.opt{font-family:var(--font-display); font-size:22px; letter-spacing:2px; color:var(--ink); padding:13px 6px; cursor:pointer; background:linear-gradient(180deg,var(--panel-2),var(--panel)); border:1px solid var(--line); border-radius:4px; transition:all .15s;}
+.opt.char{font-size:30px;}
+.opt:hover:not(:disabled){border-color:var(--pc); box-shadow:0 0 14px -2px var(--pc);}
+.opt:disabled{cursor:default;}
+.opt.right{background:linear-gradient(180deg,#1E5148,#10312B); border-color:var(--jade); box-shadow:0 0 16px rgba(63,167,150,.6);}
+.opt.wrong{background:linear-gradient(180deg,#5a2323,#2e1111); border-color:var(--vermillion);}
+.q-fb{text-align:center; padding-top:4px;}
+.fb-verdict{font-family:var(--font-display); font-size:20px; letter-spacing:3px; margin-bottom:8px;}
+.fb-verdict.ok{color:var(--jade);} .fb-verdict.no{color:var(--vermillion);}
+.fb-idiom{font-family:var(--font-display); font-size:32px; letter-spacing:6px; color:var(--gold-bright);}
+.fb-zy{font-size:11px; letter-spacing:3px; color:var(--ink-faint); margin:3px 0 8px;}
+.fb-meaning{font-size:13.5px; line-height:1.7; margin-bottom:6px;}
+.fb-al{font-size:12.5px; line-height:1.75; color:var(--ink-dim); border-top:1px solid var(--line-soft); padding-top:8px; margin-bottom:12px;}
+.pick-banner{position:absolute; left:50%; bottom:22px; transform:translateX(-50%); padding:10px 22px; border-radius:22px; background:rgba(15,21,44,.92); border:1px solid var(--pc,var(--gold)); font-size:14px; letter-spacing:1px; white-space:nowrap; box-shadow:0 0 22px -4px var(--pc,var(--gold)); animation:pulse 1.6s ease-in-out infinite;}
+@keyframes pulse{0%,100%{transform:translateX(-50%) scale(1);} 50%{transform:translateX(-50%) scale(1.04);}}
+
+/* ---------- END ---------- */
+#s-end{background:rgba(6,8,18,.55); justify-content:center; align-items:center;}
+.end-card{width:100%; max-width:440px; text-align:center; padding:30px 24px; background:linear-gradient(180deg,rgba(27,36,71,.95),rgba(19,26,52,.95)); border:1px solid var(--pc,var(--gold)); border-radius:8px; box-shadow:0 0 40px -6px var(--pc,var(--gold));}
+.end-glyph{font-size:54px; color:var(--pc,var(--gold-bright)); line-height:1;}
+.end-title{font-family:var(--font-display); font-size:32px; letter-spacing:6px; margin:8px 0;}
+.end-line{font-size:13.5px; color:var(--ink-dim); line-height:1.8; margin-bottom:14px;}
+.end-score{display:flex; justify-content:center; gap:34px; margin-bottom:20px;}
+.end-score .v{font-family:var(--font-display); font-size:36px;}
+.end-score .l{font-size:11px; letter-spacing:2px; color:var(--ink-dim);}
+
+/* ---------- IMPORT ---------- */
+.modal-overlay{position:fixed; inset:0; background:rgba(6,8,18,.88); display:none; align-items:flex-start; justify-content:center; z-index:30; padding:36px 16px; overflow-y:auto; pointer-events:auto;}
+.modal-overlay.active{display:flex;}
+.modal-card{width:100%; max-width:620px; background:linear-gradient(180deg,var(--panel-2),var(--panel)); border:1px solid var(--line); border-radius:6px; padding:28px 26px 26px; position:relative;}
+.modal-title{font-family:var(--font-display); font-size:20px; letter-spacing:3px; color:var(--gold-bright); margin-bottom:6px;}
+.modal-sub{font-size:12.5px; color:var(--ink-dim); line-height:1.8; margin-bottom:18px;}
+.modal-sub code,.field-note code{color:var(--gold); font-family:var(--font-mono);}
+.modal-close{position:absolute; top:14px; right:16px; cursor:pointer; color:var(--ink-faint); font-size:20px;}
+.dropzone{border:1.5px dashed var(--line); border-radius:6px; padding:30px 16px; text-align:center; color:var(--ink-dim); font-size:13px; cursor:pointer; margin-bottom:16px; transition:all .2s;}
+.dropzone.dragover{border-color:var(--gold-bright); background:rgba(201,162,39,.06); color:var(--ink);}
+.dropzone .dz-icon{font-size:26px; margin-bottom:8px; display:block;}
+.dropzone input{display:none;}
+.import-summary{font-size:12.5px; line-height:1.9; background:var(--panel); border:1px solid var(--line-soft); border-radius:4px; padding:12px 16px; margin-bottom:14px; display:none;}
+.import-summary.show{display:block;} .import-summary b{color:var(--gold-bright);}
+.preview-table{width:100%; border-collapse:collapse; font-size:11.5px; margin-bottom:16px; display:none;}
+.preview-table.show{display:table;}
+.preview-table th,.preview-table td{border:1px solid var(--line-soft); padding:5px 7px; text-align:left; color:var(--ink-dim);}
+.preview-table th{color:var(--gold);}
+.modal-actions{display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:6px;}
+.field-note{font-size:11px; color:var(--ink-faint); margin-top:10px; line-height:1.8;}
+.toast{position:fixed; top:18px; left:50%; transform:translateX(-50%) translateY(-20px); background:var(--panel-3); border:1px solid var(--gold); padding:10px 20px; border-radius:20px; font-size:13px; z-index:50; opacity:0; pointer-events:none; transition:all .3s;}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(0);}
+
+@media (max-width:560px){
+  .menu-title{font-size:34px; letter-spacing:6px;}
+  .pcard{padding:6px 8px; gap:6px;} .pcard .pname{font-size:15px;} .pcard .glyph{font-size:22px;} .pcard .pcount{font-size:22px;}
+  .hud-center{min-width:0;} .prog-text{display:none;}
+  .opt{font-size:19px;} .opt.char{font-size:26px;}
+}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ui">
+
+  <!-- MENU -->
+  <div class="screen active" id="s-menu">
+    <div class="menu-wrap">
+      <div class="eyebrow">KINGDOM OF CHARACTERS</div>
+      <div class="menu-title">成語王國爭霸</div>
+      <div class="menu-sub">雷伊 VS 露比 · 3D 棋格佔領戰</div>
+
+      <div class="duel">
+        <div class="duel-card" style="--pc:#4FA3FF"><div class="glyph">♚</div><div class="nm">雷伊</div><div class="tt">國王 · 藍色王國</div></div>
+        <div class="duel-vs">VS</div>
+        <div class="duel-card" style="--pc:#E0314B"><div class="glyph">♛</div><div class="nm">露比</div><div class="tt">女王 · 紅寶石王國</div></div>
+      </div>
+
+      <div class="rules">
+        字宙號漂進一座懸浮在宇宙中的棋盤王國。國王<b>雷伊</b>與女王<b>露比</b>各據一端,爭奪 <b>50 座</b>散落的成語棋格。<br>
+        ① 兩位玩家<b>輪流答題</b>,各扮演一位。<br>
+        ② <b>答對</b>就能佔領一格;<b>答錯</b>則換對手作答。<br>
+        ③ 佔領的棋格要<b>緊鄰自己的領地</b>(第一格從自己城堡那一側的邊緣開始),也能用來堵住對手的路!<br>
+        ④ 棋盤佔滿後,格數多的一方獲勝。<br>
+        <span style="color:var(--ink-faint);font-size:12px;">🖱 拖曳可旋轉視角,滾輪或雙指可縮放。</span>
+      </div>
+
+      <div class="field-label">題目範圍</div>
+      <div class="chips" id="station-chips"></div>
+      <div class="field-label">每題作答時間</div>
+      <div class="chips" id="time-chips"></div>
+      <div class="field-label">結束條件</div>
+      <div class="chips" id="goal-chips"></div>
+
+      <div class="menu-actions">
+        <button class="brushed-btn primary" id="btn-start">開始爭霸</button>
+        <button class="brushed-btn small ghost" id="btn-open-import">匯入題庫</button>
+      </div>
+      <div class="menu-meta" id="menu-meta"></div>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div id="s-game" class="hidden">
+    <div class="hud">
+      <div class="pcard" id="pc0" style="--pc:#4FA3FF">
+        <div class="glyph">♚</div>
+        <div><div class="pname">雷伊</div><div class="ptitle">國王</div></div>
+        <div class="pcount" id="cnt0">0</div>
+      </div>
+      <div class="hud-center">
+        <div class="prog"><i id="bar0" style="width:0%"></i><span></span><i id="bar1" style="width:0%"></i></div>
+        <div class="prog-text" id="prog-text"></div>
+        <button class="exit-btn" id="btn-exit">離開</button>
+      </div>
+      <div class="pcard right" id="pc1" style="--pc:#E0314B">
+        <div class="glyph">♛</div>
+        <div><div class="pname">露比</div><div class="ptitle">女王</div></div>
+        <div class="pcount" id="cnt1">0</div>
+      </div>
+    </div>
+
+    <div class="qpanel hidden" id="qpanel">
+      <div class="q-head"><span class="q-dot"></span><span id="q-who">雷伊的回合</span><span class="q-type" id="q-type"></span></div>
+      <div class="q-timer" id="q-timer"><i id="q-timer-fill"></i></div>
+      <div id="q-body">
+        <div class="q-meaning" id="q-meaning"></div>
+        <div class="q-blank hidden" id="q-blank"></div>
+        <div class="q-options" id="q-options"></div>
+      </div>
+      <div class="q-fb hidden" id="q-fb">
+        <div class="fb-verdict" id="fb-verdict"></div>
+        <div class="fb-idiom" id="fb-idiom"></div>
+        <div class="fb-zy" id="fb-zy"></div>
+        <div class="fb-meaning" id="fb-meaning"></div>
+        <div class="fb-al" id="fb-al"></div>
+        <button class="brushed-btn primary" id="fb-btn">繼續</button>
+      </div>
+    </div>
+    <div class="pick-banner hidden" id="pick-banner">點選發亮的棋格,佔領它!</div>
+  </div>
+
+  <!-- END -->
+  <div class="screen" id="s-end">
+    <div class="end-card" id="end-card">
+      <div class="end-glyph" id="end-glyph">♚</div>
+      <div class="end-title" id="end-title">—</div>
+      <div class="end-line" id="end-line"></div>
+      <div class="end-score">
+        <div><div class="v" id="end-c0" style="color:#4FA3FF">0</div><div class="l">雷伊</div></div>
+        <div><div class="v" id="end-c1" style="color:#E0314B">0</div><div class="l">露比</div></div>
+      </div>
+      <div class="menu-actions" style="margin-top:0;">
+        <button class="brushed-btn primary" id="btn-again">再戰一局</button>
+        <button class="brushed-btn small ghost" id="btn-menu">回選單</button>
+        <button class="brushed-btn small ghost" id="btn-view">看看棋盤</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- import modal -->
+<div class="modal-overlay" id="import-modal">
+  <div class="modal-card">
+    <div class="modal-close" id="btn-close-import">✕</div>
+    <div class="modal-title">匯入自訂題庫</div>
+    <div class="modal-sub">
+      支援 .xlsx / .xls / .csv,欄位格式與前兩款遊戲相同,三款遊戲可共用同一份檔案。<br>
+      必要欄位:<code>星站關卡</code>、<code>難度</code>、<code>成語</code>;選填:<code>注音</code>、<code>意思</code>、<code>典故/由來</code>。
+    </div>
+    <div class="dropzone" id="dropzone">
+      <span class="dz-icon">🛰️</span>將檔案拖曳至此,或點擊選擇檔案
+      <input type="file" id="file-input" accept=".xlsx,.xls,.csv">
+    </div>
+    <div class="import-summary" id="import-summary"></div>
+    <table class="preview-table" id="preview-table"></table>
+    <div class="field-note">
+      <code>星站關卡</code> 請填入:啟航星 / 毅力星雲 / 團隊小行星帶 / 冒險黑洞 / 智慧終點站。<br>
+      <code>意思</code> 欄位會當作題目提示;沒填的成語會改用典故當提示。
+    </div>
+    <div class="modal-actions">
+      <button class="brushed-btn small ghost" id="btn-reset-bank">恢復內建100題</button>
+      <button class="brushed-btn small ghost" id="btn-cancel-import">取消</button>
+      <button class="brushed-btn small primary" id="btn-apply-import" disabled>套用題庫</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script id="default-bank-data" type="application/json">
+[{"id": 1, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "守株待兔", "zhuyin": "ㄕㄡˇ ㄓㄨ ㄉㄞˋ ㄊㄨˋ", "meaning": "比喻不知變通,死守經驗坐等好運。", "allusion": "宋國農夫見兔子撞死在樹樁旁,便放下農具天天守在樹旁等兔子,結果田地荒蕪。"}, {"id": 2, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "畫蛇添足", "zhuyin": "ㄏㄨㄚˋ ㄕㄜˊ ㄊㄧㄢ ㄗㄨˊ", "meaning": "比喻多此一舉,反而壞事。", "allusion": "楚人比賽畫蛇,先畫完的人得意加畫蛇腳,結果輸掉比賽。"}, {"id": 3, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "亡羊補牢", "zhuyin": "ㄨㄤˊ ㄧㄤˊ ㄅㄨˇ ㄌㄠˊ", "meaning": "比喻犯錯後及時補救,尚不算晚。", "allusion": "羊丟失後才修補羊圈,防止再度丟失。"}, {"id": 4, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "井底之蛙", "zhuyin": "ㄐㄧㄥˇ ㄉㄧˇ ㄓ ㄨㄚ", "meaning": "比喻見識淺薄、眼界狹小的人。", "allusion": "青蛙住在井底,以為天空只有井口那麼大。"}, {"id": 5, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "狐假虎威", "zhuyin": "ㄏㄨˊ ㄐㄧㄚˇ ㄏㄨˇ ㄨㄟ", "meaning": "比喻倚仗他人權勢欺壓別人。", "allusion": "狐狸假借老虎的威風,嚇跑森林裡的動物。"}, {"id": 6, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "掩耳盜鈴", "zhuyin": "ㄧㄢˇ ㄦˇ ㄉㄠˋ ㄌㄧㄥˊ", "meaning": "比喻自己欺騙自己。", "allusion": "小偷怕鈴聲被發現,搗住自己耳朵去偷鈴鐺。"}, {"id": 7, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "刻舟求劍", "zhuyin": "ㄎㄜˋ ㄓㄡ ㄑㄧㄡˊ ㄐㄧㄢˋ", "meaning": "比喻拘泥成規,不知變通。", "allusion": "楚人劍掉入水中,在船上刻記號,以為靠記號能找回劍。"}, {"id": 8, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "拔苗助長", "zhuyin": "ㄅㄚˊ ㄇㄧㄠˊ ㄓㄨˋ ㄓㄤˇ", "meaning": "比喻違反規律,急於求成反而壞事。", "allusion": "農夫嫌禾苗長太慢,把苗拔高,結果禾苗全枯死。"}, {"id": 9, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "對牛彈琴", "zhuyin": "ㄉㄨㄟˋ ㄋㄧㄡˊ ㄊㄢˊ ㄑㄧㄣˊ", "meaning": "比喻對不懂道理的人講道理,白費力氣。", "allusion": "公明儀對牛彈奏高雅樂曲,牛毫無反應,只顧吃草。"}, {"id": 10, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "濫竽充數", "zhuyin": "ㄌㄢˋ ㄩˊ ㄔㄨㄥ ㄕㄨˋ", "meaning": "比喻沒有真才實學卻混在行家中充數。", "allusion": "南郭先生不會吹竽,混在樂隊裡假裝演奏。"}, {"id": 11, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "杯弓蛇影", "zhuyin": "ㄅㄟ ㄍㄨㄥ ㄕㄜˊ ㄧㄥˇ", "meaning": "比喻疑神疑鬼,自己嚇自己。", "allusion": "誤把杯中弓的倒影當成蛇而嚇出病來。"}, {"id": 12, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "塞翁失馬", "zhuyin": "ㄙㄞˋ ㄨㄥ ㄕ ㄇㄚˇ", "meaning": "比喻禍福相依,壞事可能變好事。", "allusion": "邊塞老翁丟馬,後來馬帶回一群駿馬。"}, {"id": 13, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "望梅止渴", "zhuyin": "ㄨㄤˋ ㄇㄟˊ ㄓˇ ㄎㄜˇ", "meaning": "比喻用空想安慰自己。", "allusion": "曹操謊稱前方有梅林,讓士兵想像酸味解渴。"}, {"id": 14, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "畫龍點睛", "zhuyin": "ㄏㄨㄚˋ ㄌㄨㄥˊ ㄉㄧㄢˇ ㄐㄧㄥ", "meaning": "比喻在關鍵處加上一筆,使整體更生動傳神。", "allusion": "畫家張僧繇畫龍點上眼睛,龍便破壁飛去。"}, {"id": 15, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "葉公好龍", "zhuyin": "ㄧㄝˋ ㄍㄨㄥ ㄏㄠˋ ㄌㄨㄥˊ", "meaning": "比喻表面愛好某事物,其實並不真心。", "allusion": "葉公喜歡畫龍,真龍出現卻嚇得逃跑。"}, {"id": 16, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "杞人憂天", "zhuyin": "ㄑㄧˇ ㄖㄣˊ ㄧㄡ ㄊㄧㄢ", "meaning": "比喻不必要的憂慮。", "allusion": "杞國有人擔心天會塌下來,寢食難安。"}, {"id": 17, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "東施效顰", "zhuyin": "ㄉㄨㄥ ㄕ ㄒㄧㄠˋ ㄆㄧㄣˊ", "meaning": "比喻盲目模仿他人,反而弄巧成拙。", "allusion": "醜女東施模仿美女西施皺眉,結果更難看。"}, {"id": 18, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "邯鄲學步", "zhuyin": "ㄏㄢˊ ㄉㄢ ㄒㄩㄝˊ ㄅㄨˋ", "meaning": "比喻一味模仿別人,連自己原本會的也忘了。", "allusion": "燕國少年到邯鄲學走路姿勢,結果爬著回家。"}, {"id": 19, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "一箭雙鵰", "zhuyin": "ㄧ ㄐㄧㄢˋ ㄕㄨㄤ ㄉㄧㄠ", "meaning": "比喻一個行動達成兩個目的。", "allusion": "射箭高手一箭射下兩隻大鵰。"}, {"id": 20, "stationNo": 1, "station": "啟航星", "level": "★", "idiom": "半途而廢", "zhuyin": "ㄅㄢˋ ㄊㄨˊ ㄦˊ ㄈㄟˋ", "meaning": "比喻做事做到一半就放棄。", "allusion": "樂羊子妻用剪斷織布比喻學習不可中斷。"}, {"id": 21, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "專心致志", "zhuyin": "ㄓㄨㄢ ㄒㄧㄣ ㄓˋ ㄓˋ", "meaning": "集中精神,一心一意做一件事。", "allusion": "出自《孟子》,形容學弈者專注不分心。"}, {"id": 22, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "好高騖遠", "zhuyin": "ㄏㄠˋ ㄍㄠ ㄨˋ ㄩㄢˇ", "meaning": "不切實際地追求過高過遠的目標。", "allusion": "形容人不切實際、脫離現實的志向。"}, {"id": 23, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "腳踏實地", "zhuyin": "ㄐㄧㄠˇ ㄊㄚˋ ㄕˊ ㄉㄧˋ", "meaning": "做事踏實認真,不投機取巧。", "allusion": "宋代學者司馬光被稱讚做事腳踏實地。"}, {"id": 24, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "精益求精", "zhuyin": "ㄐㄧㄥ ㄧˋ ㄑㄧㄡˊ ㄐㄧㄥ", "meaning": "已經很好了還要求更好。", "allusion": "出自《論語》,形容精雕細琢、追求完美。"}, {"id": 25, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "持之以恆", "zhuyin": "ㄔˊ ㄓ ㄧˇ ㄏㄥˊ", "meaning": "長久堅持下去,不半途而廢。", "allusion": "形容做事有恆心,能長久堅持。"}, {"id": 26, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "全力以赴", "zhuyin": "ㄑㄩㄢˊ ㄌㄧˋ ㄧˇ ㄈㄨˋ", "meaning": "用盡全部力量去做。", "allusion": "形容竭盡所能,毫無保留。"}, {"id": 27, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "力爭上游", "zhuyin": "ㄌㄧˋ ㄓㄥ ㄕㄤˋ ㄧㄡˊ", "meaning": "努力爭取進步,不甘落後。", "allusion": "如逆水行舟,奮力向上游前進。"}, {"id": 28, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "再接再厲", "zhuyin": "ㄗㄞˋ ㄐㄧㄝ ㄗㄞˋ ㄌㄧˋ", "meaning": "比喻繼續努力,加倍奮發。", "allusion": "原指鬥雞每次交鋒前先磨利嘴喙再戰。"}, {"id": 29, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "一絲不苟", "zhuyin": "ㄧ ㄙ ㄅㄨˋ ㄍㄡˇ", "meaning": "做事極為細心謹慎,一點都不馬虎。", "allusion": "形容做事嚴謹認真,連細節都不馬虎。"}, {"id": 30, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "循序漸進", "zhuyin": "ㄒㄩㄣˊ ㄒㄩˋ ㄐㄧㄢˋ ㄐㄧㄣˋ", "meaning": "按照次序,一步步逐漸推進。", "allusion": "出自朱熹讀書法,強調學習應按部就班。"}, {"id": 31, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "鐵杵磨針", "zhuyin": "ㄊㄧㄝˇ ㄔㄨˇ ㄇㄛˊ ㄓㄣ", "meaning": "比喻只要有恆心,再難的事也能成功。", "allusion": "李白見老婦磨鐵杵成針,受啟發勤學苦練。"}, {"id": 32, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "鑿壁偷光", "zhuyin": "ㄗㄠˊ ㄅㄧˋ ㄊㄡ ㄍㄨㄤ", "meaning": "比喻刻苦勤學。", "allusion": "匡衡家貧,鑿穿牆壁借鄰家燈光讀書。"}, {"id": 33, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "懸梁刺股", "zhuyin": "ㄒㄩㄢˊ ㄌㄧㄤˊ ㄘˋ ㄍㄨˇ", "meaning": "比喻刻苦勤學。", "allusion": "孫敬以繩繫髮懸梁、蘇秦以錐刺股防止打瞌睡讀書。"}, {"id": 34, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "囊螢映雪", "zhuyin": "ㄋㄤˊ ㄧㄥˊ ㄧㄥˋ ㄒㄩㄝˇ", "meaning": "比喻家貧仍勤學不倦。", "allusion": "車胤用袋子裝螢火蟲照明,孫康藉雪光讀書。"}, {"id": 35, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "程門立雪", "zhuyin": "ㄔㄥˊ ㄇㄣˊ ㄌㄧˋ ㄒㄩㄝˇ", "meaning": "比喻尊敬師長、誠心求教。", "allusion": "楊時冒雪站在程頤門外等候請教。"}, {"id": 36, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "孟母三遷", "zhuyin": "ㄇㄥˋ ㄇㄨˇ ㄙㄢ ㄑㄧㄢ", "meaning": "比喻父母重視環境對孩子教育的影響。", "allusion": "孟母為孟子成長環境三次搬家。"}, {"id": 37, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "三顧茅廬", "zhuyin": "ㄙㄢ ㄍㄨˋ ㄇㄠˊ ㄌㄨˊ", "meaning": "比喻誠心誠意一再邀請賢才。", "allusion": "劉備三次拜訪諸葛亮的草屋請他出山。"}, {"id": 38, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "磨杵成針", "zhuyin": "ㄇㄛˊ ㄔㄨˇ ㄔㄥˊ ㄓㄣ", "meaning": "比喻只要有恆心,終能完成看似不可能的事。", "allusion": "與鐵杵磨針同源,比喻堅持不懈。"}, {"id": 39, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "業精於勤", "zhuyin": "ㄧㄝˋ ㄐㄧㄥ ㄩˊ ㄑㄧㄣˊ", "meaning": "學業精進在於勤奮努力。", "allusion": "出自韓愈〈進學解〉。"}, {"id": 40, "stationNo": 2, "station": "毅力星雲", "level": "★", "idiom": "有志竟成", "zhuyin": "ㄧㄡˇ ㄓˋ ㄐㄧㄥˋ ㄔㄥˊ", "meaning": "只要有堅定志向,終能成功。", "allusion": "出自《後漢書》,勉勵人立志向前。"}, {"id": 41, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "集思廣益", "zhuyin": "ㄐㄧˊ ㄙ ㄍㄨㄤˇ ㄧˋ", "meaning": "集合眾人智慧,獲得更好的效果。", "allusion": "出自諸葛亮勸人廣納群言之意。"}, {"id": 42, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "群策群力", "zhuyin": "ㄑㄩㄣˊ ㄘㄜˋ ㄑㄩㄣˊ ㄌㄧˋ", "meaning": "大家一起出主意、出力量。", "allusion": "形容集合眾人的智慧與力量共同完成事情。"}, {"id": 43, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "同心協力", "zhuyin": "ㄊㄨㄥˊ ㄒㄧㄣ ㄒㄧㄝˊ ㄌㄧˋ", "meaning": "齊心合力共同完成事情。", "allusion": "形容眾人一心,共同努力。"}, {"id": 44, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "眾志成城", "zhuyin": "ㄓㄨㄥˋ ㄓˋ ㄔㄥˊ ㄔㄥˊ", "meaning": "眾人團結一心,力量像城牆一樣堅固。", "allusion": "出自《國語》,形容團結能產生巨大力量。"}, {"id": 45, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "手足情深", "zhuyin": "ㄕㄡˇ ㄗㄨˊ ㄑㄧㄥˊ ㄕㄣ", "meaning": "形容兄弟姊妹感情深厚。", "allusion": "以手足比喻兄弟姊妹之間血脈相連的情誼。"}, {"id": 46, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "患難與共", "zhuyin": "ㄏㄨㄢˋ ㄋㄢˋ ㄩˇ ㄍㄨㄥˋ", "meaning": "一起共同承擔困難危險。", "allusion": "形容彼此在艱難處境中互相扶持。"}, {"id": 47, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "肝膽相照", "zhuyin": "ㄍㄢ ㄉㄢˇ ㄒㄧㄤ ㄓㄠˋ", "meaning": "比喻朋友之間真心誠意、彼此坦誠。", "allusion": "形容交情深厚,以真心相待。"}, {"id": 48, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "心心相印", "zhuyin": "ㄒㄧㄣ ㄒㄧㄣ ㄒㄧㄤ ㄧㄣˋ", "meaning": "彼此心意契合,不必言傳就能理解。", "allusion": "原為佛家用語,後形容知己間默契深厚。"}, {"id": 49, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "志同道合", "zhuyin": "ㄓˋ ㄊㄨㄥˊ ㄉㄠˋ ㄏㄜˊ", "meaning": "志向理想相同,彼此合得來。", "allusion": "形容彼此理念一致,能共同奮鬥。"}, {"id": 50, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "情投意合", "zhuyin": "ㄑㄧㄥˊ ㄊㄡˊ ㄧˋ ㄏㄜˊ", "meaning": "感情、心意彼此契合。", "allusion": "形容雙方相處融洽,心意相通。"}, {"id": 51, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "齊心協力", "zhuyin": "ㄑㄧˊ ㄒㄧㄣ ㄒㄧㄝˊ ㄌㄧˋ", "meaning": "大家一心,共同努力。", "allusion": "與同心協力意近,強調團隊合作。"}, {"id": 52, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "團結一致", "zhuyin": "ㄊㄨㄢˊ ㄐㄧㄝˊ ㄧˊ ㄓˋ", "meaning": "眾人聯合起來,步調一致。", "allusion": "形容群體行動一致,共同對抗困難。"}, {"id": 53, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "同舟共濟", "zhuyin": "ㄊㄨㄥˊ ㄓㄡ ㄍㄨㄥˋ ㄐㄧˋ", "meaning": "比喻同心協力,共渡難關。", "allusion": "乘同一條船的人一起合作渡河。"}, {"id": 54, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "相輔相成", "zhuyin": "ㄒㄧㄤ ㄈㄨˇ ㄒㄧㄤ ㄔㄥˊ", "meaning": "兩者互相配合、互相補充,共同成就。", "allusion": "形容彼此互補,缺一不可。"}, {"id": 55, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "分工合作", "zhuyin": "ㄈㄣ ㄍㄨㄥ ㄏㄜˊ ㄗㄨㄛˋ", "meaning": "各自分擔不同工作,共同完成目標。", "allusion": "形容團隊依專長分配任務、協同完成。"}, {"id": 56, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "各司其職", "zhuyin": "ㄍㄜˋ ㄙ ㄑㄧˊ ㄓˊ", "meaning": "每個人各自負責自己的職務。", "allusion": "形容分工明確,人人盡責。"}, {"id": 57, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "攜手並進", "zhuyin": "ㄒㄧㄝˊ ㄕㄡˇ ㄅㄧㄥˋ ㄐㄧㄣˋ", "meaning": "手拉著手一起前進,比喻共同努力。", "allusion": "形容彼此互相扶持,共同邁向目標。"}, {"id": 58, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "眾擎易舉", "zhuyin": "ㄓㄨㄥˋ ㄑㄧㄥˊ ㄧˋ ㄐㄩˇ", "meaning": "眾人一起用力,事情容易辦成。", "allusion": "比喻集合眾人力量,再重的事也能舉起。"}, {"id": 59, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "精誠團結", "zhuyin": "ㄐㄧㄥ ㄔㄥˊ ㄊㄨㄢˊ ㄐㄧㄝˊ", "meaning": "以真誠的心緊密團結在一起。", "allusion": "形容團體上下一心,毫無私心地合作。"}, {"id": 60, "stationNo": 3, "station": "團隊小行星帶", "level": "★★", "idiom": "風雨同舟", "zhuyin": "ㄈㄥ ㄩˇ ㄊㄨㄥˊ ㄓㄡ", "meaning": "比喻共同經歷困境,患難與共。", "allusion": "形容在艱難時刻仍不離不棄、共同面對。"}, {"id": 61, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "一馬當先", "zhuyin": "ㄧ ㄇㄚˇ ㄉㄤ ㄒㄧㄢ", "meaning": "比喻走在最前面,帶頭衝鋒或領先眾人。", "allusion": "原指作戰時率先衝在最前方。"}, {"id": 62, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "勇往直前", "zhuyin": "ㄩㄥˇ ㄨㄤˇ ㄓˊ ㄑㄧㄢˊ", "meaning": "勇敢地一直向前邁進,毫不畏懼。", "allusion": "形容遇到困難仍堅持前進,不退縮。"}, {"id": 63, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "披荊斬棘", "zhuyin": "ㄆㄧ ㄐㄧㄥ ㄓㄢˇ ㄐㄧˊ", "meaning": "比喻克服重重困難,開創新局。", "allusion": "原指砍除荊棘雜草開路前行。"}, {"id": 64, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "排除萬難", "zhuyin": "ㄆㄞˊ ㄔㄨˊ ㄨㄢˋ ㄋㄢˊ", "meaning": "克服各種困難阻礙。", "allusion": "形容不畏艱難、堅持完成目標。"}, {"id": 65, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "化險為夷", "zhuyin": "ㄏㄨㄚˋ ㄒㄧㄢˇ ㄨㄟˊ ㄧˊ", "meaning": "把危險的情況轉化為平安。", "allusion": "形容原本危急的情況最終化解無事。"}, {"id": 66, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "轉危為安", "zhuyin": "ㄓㄨㄢˇ ㄨㄟ ㄨㄟˊ ㄢ", "meaning": "由危險的處境轉變為平安穩定。", "allusion": "形容局勢從危急逆轉為安穩。"}, {"id": 67, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "絕處逢生", "zhuyin": "ㄐㄩㄝˊ ㄔㄨˋ ㄈㄥˊ ㄕㄥ", "meaning": "在絕望的困境中出現生機轉機。", "allusion": "形容原以為無路可走,卻意外獲得轉機。"}, {"id": 68, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "柳暗花明", "zhuyin": "ㄌㄧㄡˇ ㄢˋ ㄏㄨㄚ ㄇㄧㄥˊ", "meaning": "比喻在困境中忽然出現新的希望與轉機。", "allusion": "出自陸游詩句「山重水複疑無路,柳暗花明又一村」。"}, {"id": 69, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "破釜沉舟", "zhuyin": "ㄆㄛˋ ㄈㄨˇ ㄔㄣˊ ㄓㄡ", "meaning": "比喻下定決心,不留退路,拼死一戰。", "allusion": "項羽渡河後打破鍋子、鑿沉船隻,表示決一死戰。"}, {"id": 70, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "臥薪嘗膽", "zhuyin": "ㄨㄛˋ ㄒㄧㄣ ㄔㄤˊ ㄉㄢˇ", "meaning": "比喻刻苦自勵,發憤圖強,不忘雪恥。", "allusion": "越王勾踐睡柴草、嚐苦膽以激勵自己復國。"}, {"id": 71, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "完璧歸趙", "zhuyin": "ㄨㄢˊ ㄅㄧˋ ㄍㄨㄟ ㄓㄠˋ", "meaning": "比喻把原物完好無損地歸還原主。", "allusion": "藺相如將和氏璧完好帶回趙國。"}, {"id": 72, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "負荊請罪", "zhuyin": "ㄈㄨˋ ㄐㄧㄥ ㄑㄧㄥˇ ㄗㄨㄟˋ", "meaning": "比喻誠心誠意向人認錯道歉。", "allusion": "廉頗背著荊條向藺相如請罪。"}, {"id": 73, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "精衛填海", "zhuyin": "ㄐㄧㄥ ㄨㄟˋ ㄊㄧㄢˊ ㄏㄞˇ", "meaning": "比喻不畏艱難、意志堅定地奮鬥到底。", "allusion": "精衛鳥銜石填海,矢志不渝。"}, {"id": 74, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "愚公移山", "zhuyin": "ㄩˊ ㄍㄨㄥ ㄧˊ ㄕㄢ", "meaning": "比喻只要有恆心毅力,再大的困難也能克服。", "allusion": "愚公不畏艱難率子孫世代挖山。"}, {"id": 75, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "夸父追日", "zhuyin": "ㄎㄨㄚ ㄈㄨˋ ㄓㄨㄟ ㄖˋ", "meaning": "比喻立下宏大志向、勇於追求理想。", "allusion": "夸父追逐太陽,即使力竭仍奮力不懈。"}, {"id": 76, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "女媧補天", "zhuyin": "ㄋㄩˇ ㄨㄚ ㄅㄨˇ ㄊㄧㄢ", "meaning": "比喻拯救危局、修補缺失的偉大作為。", "allusion": "神話中女媧煉石補天,拯救蒼生。"}, {"id": 77, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "鍥而不捨", "zhuyin": "ㄑㄧㄝˋ ㄦˊ ㄅㄨˋ ㄕㄜˇ", "meaning": "比喻做事有恆心毅力,堅持到底不放棄。", "allusion": "出自《荀子》,以雕刻為喻,強調堅持。"}, {"id": 78, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "百折不撓", "zhuyin": "ㄅㄞˇ ㄓㄜˊ ㄅㄨˋ ㄋㄠˊ", "meaning": "無論遭受多少挫折都不屈服退縮。", "allusion": "形容意志堅強,屢敗屢戰。"}, {"id": 79, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "迎難而上", "zhuyin": "ㄧㄥˊ ㄋㄢˊ ㄦˊ ㄕㄤˋ", "meaning": "面對困難不退縮,勇敢向前面對挑戰。", "allusion": "形容主動面對挑戰,不逃避。"}, {"id": 80, "stationNo": 4, "station": "冒險黑洞", "level": "★★", "idiom": "力挽狂瀾", "zhuyin": "ㄌㄧˋ ㄨㄢˇ ㄎㄨㄤˊ ㄌㄢˊ", "meaning": "比喻盡力挽救危急的局勢。", "allusion": "原指用力挽回洶湧的波瀾。"}, {"id": 81, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "螳螂捕蟬", "zhuyin": "ㄊㄤˊ ㄌㄤˊ ㄅㄨˇ ㄔㄢˊ", "meaning": "比喻只顧眼前利益,不知禍患就在後面。", "allusion": "螳螂捕蟬時,不知黃雀在後準備啄食牠。"}, {"id": 82, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "未雨綢繆", "zhuyin": "ㄨㄟˋ ㄩˇ ㄔㄡˊ ㄇㄡˊ", "meaning": "比喻事先做好準備,防患於未然。", "allusion": "趁天未下雨先修補門窗鳥巢。"}, {"id": 83, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "防患未然", "zhuyin": "ㄈㄤˊ ㄏㄨㄢˋ ㄨㄟˋ ㄖㄢˊ", "meaning": "在禍患尚未發生前就先預防。", "allusion": "形容具有遠見,提前做好防範。"}, {"id": 84, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "深謀遠慮", "zhuyin": "ㄕㄣ ㄇㄡˊ ㄩㄢˇ ㄌㄩˋ", "meaning": "計畫周密,考慮長遠。", "allusion": "形容思慮周全,能預見長遠後果。"}, {"id": 85, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "見微知著", "zhuyin": "ㄐㄧㄢˋ ㄨㄟˊ ㄓ ㄓㄨˋ", "meaning": "從細微的跡象就能推知事情的整體發展。", "allusion": "形容觀察敏銳,能由小見大。"}, {"id": 86, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "舉一反三", "zhuyin": "ㄐㄩˇ ㄧ ㄈㄢˇ ㄙㄢ", "meaning": "從一件事情類推而理解其他許多事情。", "allusion": "出自《論語》,形容善於學習領悟。"}, {"id": 87, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "融會貫通", "zhuyin": "ㄖㄨㄥˊ ㄏㄨㄟˋ ㄍㄨㄢˋ ㄊㄨㄥ", "meaning": "把各種知識或道理融合貫穿,徹底理解。", "allusion": "形容學習能整合各方知識,深入理解。"}, {"id": 88, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "觸類旁通", "zhuyin": "ㄔㄨˋ ㄌㄟˋ ㄆㄤˊ ㄊㄨㄥ", "meaning": "掌握某一事物的道理後,能推知同類其他事物。", "allusion": "出自《周易》,形容善於推理應用。"}, {"id": 89, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "恍然大悟", "zhuyin": "ㄏㄨㄤˇ ㄖㄢˊ ㄉㄚˋ ㄨˋ", "meaning": "忽然間完全明白過來。", "allusion": "形容原本疑惑,瞬間豁然理解。"}, {"id": 90, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "豁然開朗", "zhuyin": "ㄏㄨㄛˋ ㄖㄢˊ ㄎㄞ ㄌㄤˇ", "meaning": "原本困惑不解,忽然間開闊明白。", "allusion": "出自陶淵明〈桃花源記〉,形容視野豁然開展。"}, {"id": 91, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "撥雲見日", "zhuyin": "ㄅㄛ ㄩㄣˊ ㄐㄧㄢˋ ㄖˋ", "meaning": "比喻撥開陰霾見到光明,困境獲得解決。", "allusion": "形容真相大白或困境終於解除。"}, {"id": 92, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "峰迴路轉", "zhuyin": "ㄈㄥ ㄏㄨㄟˊ ㄌㄨˋ ㄓㄨㄢˇ", "meaning": "比喻事情經歷曲折後出現轉機。", "allusion": "原形容山勢曲折,道路隨山勢迴繞。"}, {"id": 93, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "山窮水盡", "zhuyin": "ㄕㄢ ㄑㄩㄥˊ ㄕㄨㄟˇ ㄐㄧㄣˋ", "meaning": "比喻陷入無路可走的絕境。", "allusion": "形容處境艱難,已無退路可循。"}, {"id": 94, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "否極泰來", "zhuyin": "ㄆㄧˇ ㄐㄧˊ ㄊㄞˋ ㄌㄞˊ", "meaning": "比喻壞運到了極點,好運就會到來。", "allusion": "出自《周易》否卦、泰卦的循環變化之理。"}, {"id": 95, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "溫故知新", "zhuyin": "ㄨㄣ ㄍㄨˋ ㄓ ㄒㄧㄣ", "meaning": "溫習舊有的知識,進而領悟得到新的體會。", "allusion": "出自《論語》,強調複習與創新並重。"}, {"id": 96, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "學以致用", "zhuyin": "ㄒㄩㄝˊ ㄧˇ ㄓˋ ㄩㄥˋ", "meaning": "將所學的知識實際應用在生活或工作上。", "allusion": "形容學習不只為考試,更要能實踐。"}, {"id": 97, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "博古通今", "zhuyin": "ㄅㄛˊ ㄍㄨˇ ㄊㄨㄥ ㄐㄧㄣ", "meaning": "形容知識淵博,通曉古今各種事物。", "allusion": "形容一個人學問廣泛,見識豐富。"}, {"id": 98, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "見多識廣", "zhuyin": "ㄐㄧㄢˋ ㄉㄨㄛ ㄕˊ ㄍㄨㄤˇ", "meaning": "見識廣博,經歷豐富。", "allusion": "形容一個人閱歷豐富,知識面廣。"}, {"id": 99, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "學富五車", "zhuyin": "ㄒㄩㄝˊ ㄈㄨˋ ㄨˇ ㄔㄜ", "meaning": "形容讀書極多,學問淵博。", "allusion": "出自《莊子》,形容惠施藏書多達五車。"}, {"id": 100, "stationNo": 5, "station": "智慧終點站", "level": "★★★", "idiom": "才高八斗", "zhuyin": "ㄘㄞˊ ㄍㄠ ㄅㄚ ㄉㄡˇ", "meaning": "形容人極有才華。", "allusion": "謝靈運稱讚曹植才華,天下才共一石,曹植獨占八斗。"}]
+</script>
+
+<script>
+/* ============================================================
+   成語王國爭霸 · 雷伊 VS 露比 (3D, three.js r128)
+   ============================================================ */
+const COLS = 10, ROWS = 5, N = COLS*ROWS, SP = 1.08;
+const HALF_GOAL = 26;
+const P = [
+  {name:'雷伊', title:'國王',  color:0x4FA3FF, tile:0x2F6FD0, css:'#4FA3FF', homeCol:0},
+  {name:'露比', title:'女王', color:0xE0314B, tile:0xB5223A, css:'#E0314B', homeCol:COLS-1},
+];
+const STATIONS = ['啟航星','毅力星雲','團隊小行星帶','冒險黑洞','智慧終點站'];
+const DEFAULT_BANK = JSON.parse(document.getElementById('default-bank-data').textContent);
+let BANK = JSON.parse(JSON.stringify(DEFAULT_BANK));
+const cfg = {station:'all', time:0, goal:'full', sound:true};
+
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),2600); }
+
+let AC; function beep(f,d,type='sine',vol=.06,delay=0){
+  if(!cfg.sound) return;
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(), g=AC.createGain(), t0=AC.currentTime+delay;
+    o.type=type; o.frequency.value=f; g.gain.setValueAtTime(vol,t0); g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0+d);
+  }catch(e){}
+}
+const sfx = {
+  good(){ beep(660,.14,'triangle'); beep(880,.22,'triangle',.06,.1); },
+  bad(){ beep(150,.32,'sawtooth',.06); },
+  claim(){ beep(523,.12,'triangle'); beep(659,.12,'triangle',.06,.09); beep(784,.2,'triangle',.06,.18); },
+  win(){ [523,659,784,1047].forEach((f,i)=>beep(f,.25,'triangle',.07,i*.14)); },
+};
+
+async function saveData(k,v){ try{ if(window.storage) await window.storage.set(k,JSON.stringify(v)); }catch(e){} }
+async function loadData(k){ try{ if(!window.storage) return null; const r=await window.storage.get(k); return r?JSON.parse(r.value):null; }catch(e){ return null; } }
+
+/* ============================================================
+   GAME STATE
+   ============================================================ */
+const S = {owner:[], turn:0, phase:'idle', counts:[0,0], legal:[], q:null, timeLeft:0, lastOk:false, queue:[], winner:null};
+
+function neighbors(i){
+  const r=Math.floor(i/COLS), c=i%COLS, out=[];
+  if(c>0) out.push(i-1); if(c<COLS-1) out.push(i+1);
+  if(r>0) out.push(i-COLS); if(r<ROWS-1) out.push(i+COLS);
+  return out;
+}
+function computeLegal(p){
+  const free = [];
+  for(let i=0;i<N;i++) if(S.owner[i]===-1) free.push(i);
+  const owned = [];
+  for(let i=0;i<N;i++) if(S.owner[i]===p) owned.push(i);
+  let legal;
+  if(!owned.length){
+    legal = free.filter(i=> i%COLS===P[p].homeCol);
+  } else {
+    const set = new Set();
+    owned.forEach(i=>neighbors(i).forEach(j=>{ if(S.owner[j]===-1) set.add(j); }));
+    legal = Array.from(set);
+  }
+  return legal.length ? legal : free;   // 沒有合法棋格時,開放所有空格
+}
+
+/* ---------- questions ---------- */
+function nextBankItem(){
+  if(!S.queue.length){
+    const pool = cfg.station==='all' ? BANK : BANK.filter(b=>b.station===cfg.station);
+    S.queue = shuffle(pool.length?pool:BANK);
+  }
+  return S.queue.pop();
+}
+function makeQuestion(){
+  const t = nextBankItem();
+  const prompt = t.meaning || t.allusion || '請選出正確的答案';
+  if(Math.random()<0.5){
+    let cand = BANK.filter(b=>b.station===t.station && b.idiom!==t.idiom);
+    if(new Set(cand.map(b=>b.idiom)).size<3) cand = BANK.filter(b=>b.idiom!==t.idiom);
+    const seen=new Set([t.idiom]), d=[];
+    for(const b of shuffle(cand)){ if(!seen.has(b.idiom)){ seen.add(b.idiom); d.push(b.idiom); } if(d.length===3) break; }
+    return {type:'meaning', item:t, prompt, options:shuffle([t.idiom,...d]), answer:t.idiom};
+  }
+  const pos = Math.floor(Math.random()*4), ch = t.idiom[pos], own = new Set(t.idiom.split(''));
+  const pick = list => [...new Set(list.flatMap(b=>b.idiom.split('')))].filter(c=>!own.has(c));
+  let chars = shuffle(pick(BANK.filter(b=>b.station===t.station))).slice(0,3);
+  if(chars.length<3) chars = chars.concat(shuffle(pick(BANK)).filter(c=>!chars.includes(c))).slice(0,3);
+  return {type:'blank', item:t, pos, prompt, options:shuffle([ch,...chars]), answer:ch};
+}
+
+/* ============================================================
+   THREE.JS SCENE
+   ============================================================ */
+let renderer, scene, camera, raycaster, last = 0, time = 0, hoverIndex = -1, THREE_OK = false;
+const tiles=[], tileMeshes=[], figs=[], tweens=[], particles=[], rocks=[];
+const orbit = {theta:0, phi:0.95, zoom:1, user:false, cur:{theta:0,phi:0.95,zoom:1,tx:0}};
+let starPts;
+
+function lathe(pts, mat){
+  const g = new THREE.LatheGeometry(pts.map(a=>new THREE.Vector2(a[0],a[1])), 32);
+  const m = new THREE.Mesh(g, mat); m.castShadow=true; m.receiveShadow=true; return m;
+}
+const BODY = [[0.001,0],[0.85,0],[0.85,0.15],[0.62,0.25],[0.42,0.9],[0.34,1.45],[0.52,1.55],[0.52,1.68],[0.36,1.78],[0.5,2.05],[0.001,2.12]];
+const PAWN = [[0.001,0],[0.5,0],[0.5,0.1],[0.3,0.2],[0.22,0.6],[0.35,0.68],[0.35,0.75],[0.25,0.8],[0.3,1.0],[0.15,1.2],[0.001,1.24]];
+function pieceMats(p){
+  return {
+    body:new THREE.MeshStandardMaterial({color:P[p].color, metalness:.45, roughness:.38, emissive:P[p].color, emissiveIntensity:.12}),
+    gold:new THREE.MeshStandardMaterial({color:0xE8C765, metalness:.85, roughness:.28, emissive:0x6b5410, emissiveIntensity:.25}),
+  };
+}
+function makeFigure(p){
+  const g = new THREE.Group(), m = pieceMats(p);
+  g.add(lathe(BODY, m.body));
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.46,0.07,10,28), m.gold);
+  band.rotation.x = Math.PI/2; band.position.y = 2.12; band.castShadow = true; g.add(band);
+  if(p===0){                                   // 國王:十字冠
+    const v = new THREE.Mesh(new THREE.BoxGeometry(0.14,0.55,0.14), m.gold); v.position.y = 2.5;
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.14,0.14), m.gold); h.position.y = 2.58;
+    v.castShadow = h.castShadow = true; g.add(v,h);
+  } else {                                     // 女王:尖角冠 + 寶石
+    for(let i=0;i<7;i++){
+      const a = i/7*Math.PI*2;
+      const c = new THREE.Mesh(new THREE.ConeGeometry(0.08,0.32,6), m.gold);
+      c.position.set(Math.cos(a)*0.44, 2.3, Math.sin(a)*0.44); c.castShadow = true; g.add(c);
+    }
+    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.14,16,12), m.body); gem.position.y = 2.28; g.add(gem);
+  }
+  g.scale.setScalar(1.15);
+  return g;
+}
+function makePawn(p){
+  const m = pieceMats(p), pawn = lathe(PAWN, m.body);
+  return pawn;
+}
+
+function buildScene(){
+  const canvas = $('gl');
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  scene = new THREE.Scene(); scene.background = new THREE.Color(0x0A0E1F);
+  scene.fog = new THREE.FogExp2(0x0A0E1F, 0.012);
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 400);
+  raycaster = new THREE.Raycaster();
+
+  scene.add(new THREE.AmbientLight(0x8890c8, 0.6));
+  scene.add(new THREE.HemisphereLight(0xaab4ff, 0x1a1030, 0.35));
+  const sun = new THREE.DirectionalLight(0xfff1d0, 0.95);
+  sun.position.set(6,12,8); sun.castShadow = true;
+  sun.shadow.mapSize.set(1024,1024);
+  Object.assign(sun.shadow.camera,{left:-11,right:11,top:7,bottom:-7,near:1,far:40});
+  scene.add(sun);
+  const l0 = new THREE.PointLight(0x4FA3FF, 0.9, 16); l0.position.set(-7.1,3.4,1.6); scene.add(l0);
+  const l1 = new THREE.PointLight(0xE0314B, 0.9, 16); l1.position.set(7.1,3.4,1.6); scene.add(l1);
+
+  // 星空
+  const sg = new THREE.BufferGeometry(), pos = new Float32Array(2400*3);
+  for(let i=0;i<2400;i++){
+    const r = 70+Math.random()*50, a = Math.random()*Math.PI*2, b = Math.acos(2*Math.random()-1);
+    pos[i*3]=r*Math.sin(b)*Math.cos(a); pos[i*3+1]=r*Math.cos(b); pos[i*3+2]=r*Math.sin(b)*Math.sin(a);
+  }
+  sg.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  starPts = new THREE.Points(sg, new THREE.PointsMaterial({color:0xF2EEDC, size:0.45, sizeAttenuation:true, fog:false}));
+  scene.add(starPts);
+
+  // 懸浮底座
+  const baseMat = new THREE.MeshStandardMaterial({color:0x131A34, roughness:.7, metalness:.3});
+  const base = new THREE.Mesh(new THREE.BoxGeometry(17.6,0.45,6.6), baseMat);
+  base.position.y = -0.45; base.receiveShadow = true; scene.add(base);
+  const baseEdge = new THREE.LineSegments(new THREE.EdgesGeometry(base.geometry), new THREE.LineBasicMaterial({color:0xC9A227, transparent:true, opacity:.55}));
+  baseEdge.position.copy(base.position); scene.add(baseEdge);
+  const rock = new THREE.Mesh(new THREE.ConeGeometry(3.6,3.4,7), new THREE.MeshStandardMaterial({color:0x1a2040, flatShading:true, roughness:.9}));
+  rock.rotation.x = Math.PI; rock.position.y = -2.4; scene.add(rock);
+
+  // 棋格
+  const tg = new THREE.BoxGeometry(0.98,0.3,0.98), eg = new THREE.EdgesGeometry(tg);
+  const em = new THREE.LineBasicMaterial({color:0xC9A227, transparent:true, opacity:.35});
+  for(let i=0;i<N;i++){
+    const r=Math.floor(i/COLS), c=i%COLS;
+    const mat = new THREE.MeshStandardMaterial({color:baseColor(i), roughness:.6, metalness:.15, emissive:0x000000, emissiveIntensity:0});
+    const mesh = new THREE.Mesh(tg, mat);
+    mesh.position.set((c-(COLS-1)/2)*SP, 0, (r-(ROWS-1)/2)*SP);
+    mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.i = i;
+    mesh.add(new THREE.LineSegments(eg, em));
+    scene.add(mesh); tileMeshes.push(mesh);
+    tiles.push({i, mesh, owner:-1, legal:false, pawn:null});
+  }
+
+  // 國王與女王
+  [0,1].forEach(p=>{
+    const x = p===0 ? -7.1 : 7.1;
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.15,1.25,0.35,36), new THREE.MeshStandardMaterial({color:0x1B2447, roughness:.5, metalness:.5}));
+    ped.position.set(x,-0.02,0); ped.receiveShadow = true; scene.add(ped);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2,0.05,8,48), new THREE.MeshBasicMaterial({color:P[p].color, transparent:true, opacity:0}));
+    ring.rotation.x = Math.PI/2; ring.position.set(x,0.2,0); scene.add(ring);
+    const fig = makeFigure(p); fig.position.set(x,0.16,0); fig.rotation.y = p===0 ? -0.5 : 0.5; scene.add(fig);
+    figs.push({group:fig, ring, baseY:0.16, hop:0});
+  });
+
+  // 漂浮岩石
+  const rm = new THREE.MeshStandardMaterial({color:0x232B55, flatShading:true, roughness:.9});
+  [[-11,2.5,-5],[11,-1.5,-4.5],[-9.5,-2,5.5],[9.5,3,5],[0,-3.5,-7.5],[-3,5,-9],[4,4,-8],[0,-4,8]].forEach((a,k)=>{
+    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35+(k%3)*0.25,0), rm);
+    m.position.set(a[0],a[1],a[2]); scene.add(m); rocks.push({m, y:a[1], ph:k*1.3});
+  });
+
+  window.addEventListener('resize', resize); resize();
+  bindPointer(canvas);
+  THREE_OK = true;
+}
+function baseColor(i){
+  const r=Math.floor(i/COLS), c=i%COLS;
+  if(c===0) return 0x24407A;
+  if(c===COLS-1) return 0x5A2A3E;
+  return (r+c)%2 ? 0x27305F : 0x1F2750;
+}
+function resize(){
+  const W = window.innerWidth, H = window.innerHeight;
+  renderer.setSize(W,H);
+  camera.aspect = W/H;
+  camera.setViewOffset(W,H,0,H*0.05,W,H);
+  camera.updateProjectionMatrix();
+  if(!orbit.user) orbit.theta = camera.aspect<1 ? Math.PI/2 : 0;
+}
+function baseRadius(){
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov/2)), a = camera.aspect;
+  return a>=1 ? Math.max(13, 8.8/(t*a)) : Math.max(21, 4.2/(t*a));
+}
+
+/* ---------- pointer / camera ---------- */
+function bindPointer(canvas){
+  const ptrs = new Map(); let down=null, pinch=0;
+  const dist = ()=>{ const a=[...ptrs.values()]; return Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y); };
+  canvas.addEventListener('pointerdown', e=>{
+    canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(ptrs.size===1) down={t:performance.now(), moved:0};
+    if(ptrs.size===2){ pinch=dist(); down=null; }
+  });
+  canvas.addEventListener('pointermove', e=>{
+    const p = ptrs.get(e.pointerId);
+    if(!p){ updateHover(e.clientX,e.clientY); return; }
+    const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
+    if(ptrs.size===1){
+      orbit.theta -= dx*0.006; orbit.phi = clamp(orbit.phi-dy*0.005, 0.3, 1.4); orbit.user = true;
+      if(down) down.moved += Math.abs(dx)+Math.abs(dy);
+    } else if(ptrs.size===2){
+      const d = dist(); if(pinch) orbit.zoom = clamp(orbit.zoom*pinch/d, 0.55, 1.6); pinch = d;
+    }
+  });
+  const up = e=>{
+    if(down && ptrs.size===1 && down.moved<8 && performance.now()-down.t<600) pickTile(e.clientX,e.clientY);
+    ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=0; down=null;
+  };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', e=>{ ptrs.delete(e.pointerId); pinch=0; down=null; });
+  canvas.addEventListener('wheel', e=>{ e.preventDefault(); orbit.zoom = clamp(orbit.zoom*(1+e.deltaY*0.001), 0.55, 1.6); }, {passive:false});
+}
+function rayTile(x,y){
+  const ndc = new THREE.Vector2(x/window.innerWidth*2-1, -(y/window.innerHeight)*2+1);
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.intersectObjects(tileMeshes,false)[0];
+  return hit ? hit.object.userData.i : -1;
+}
+function updateHover(x,y){ hoverIndex = (S.phase==='pick') ? rayTile(x,y) : -1; }
+function pickTile(x,y){
+  if(S.phase!=='pick') return;
+  const i = rayTile(x,y); if(i<0) return;
+  if(S.legal.includes(i)) claim(i);
+  else toast('這格不能佔領——請選擇發亮的棋格');
+}
+
+/* ---------- tweens & particles ---------- */
+function tween(dur, fn, done){ tweens.push({t:0,dur,fn,done}); }
+const easeOutBack = k=>{ const c1=1.70158, c3=c1+1; return 1+c3*Math.pow(k-1,3)+c1*Math.pow(k-1,2); };
+const pGeo = ()=> pGeo._g || (pGeo._g = new THREE.BoxGeometry(0.13,0.13,0.13));
+const pMats = {};
+function burst(pos, color, n){
+  pMats[color] = pMats[color] || new THREE.MeshBasicMaterial({color});
+  for(let i=0;i<n;i++){
+    const m = new THREE.Mesh(pGeo(), pMats[color]); m.position.copy(pos); m.position.y += 0.3; scene.add(m);
+    particles.push({m, v:new THREE.Vector3((Math.random()-.5)*3.2, Math.random()*3.6+1.6, (Math.random()-.5)*3.2), life:1});
+  }
+}
+
+/* ---------- per-frame update ---------- */
+function update3D(dt){
+  // camera
+  const c = orbit.cur, sway = (S.phase==='idle') ? Math.sin(time*0.25)*0.4 : 0;
+  const k = Math.min(1, dt*6);
+  c.theta += (orbit.theta+sway-c.theta)*k; c.phi += (orbit.phi-c.phi)*k; c.zoom += (orbit.zoom-c.zoom)*k;
+  const tx = (S.phase==='question'||S.phase==='feedback'||S.phase==='pick'||S.phase==='claiming') ? (S.turn===0?-1.2:1.2) : 0;
+  c.tx += (tx-c.tx)*Math.min(1,dt*2.5);
+  const r = baseRadius()*c.zoom;
+  camera.position.set(c.tx + r*Math.sin(c.phi)*Math.sin(c.theta), r*Math.cos(c.phi), r*Math.sin(c.phi)*Math.cos(c.theta));
+  camera.lookAt(c.tx,0,0);
+
+  // tiles
+  for(const t of tiles){
+    let ty = 0, ei = 0;
+    if(t.owner>=0){ ty = 0.14; ei = 0.18; }
+    else if(t.legal){ ty = 0.12; ei = 0.3 + 0.3*(0.5+0.5*Math.sin(time*5)); if(hoverIndex===t.i){ ty = 0.24; ei = 0.85; } }
+    t.mesh.position.y += (ty-t.mesh.position.y)*Math.min(1,dt*10);
+    t.mesh.material.emissiveIntensity = ei;
+  }
+  // figures
+  figs.forEach((f,p)=>{
+    const active = (S.phase!=='idle' && S.phase!=='over' && S.turn===p) || (S.phase==='over' && S.winner===p);
+    f.hop = Math.max(0, f.hop-dt*1.4);
+    const bob = Math.sin(time*1.6+p*2)*0.05 + (active ? Math.abs(Math.sin(time*3.2))*0.12 : 0);
+    f.group.position.y = f.baseY + bob + Math.sin(f.hop*Math.PI)*0.9;
+    f.ring.material.opacity += ((active?0.35+0.3*Math.sin(time*4):0)-f.ring.material.opacity)*Math.min(1,dt*8);
+    f.group.rotation.y += (S.phase==='over' && S.winner===p ? dt*1.6 : 0);
+  });
+  // rocks & stars
+  rocks.forEach(o=>{ o.m.position.y = o.y + Math.sin(time*0.6+o.ph)*0.3; o.m.rotation.x += dt*0.2; o.m.rotation.y += dt*0.15; });
+  starPts.rotation.y += dt*0.004;
+  // tweens
+  for(let i=tweens.length-1;i>=0;i--){
+    const tw = tweens[i]; tw.t += dt; const kk = Math.min(1, tw.t/tw.dur); tw.fn(kk);
+    if(kk>=1){ tweens.splice(i,1); if(tw.done) tw.done(); }
+  }
+  // particles
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i]; p.v.y -= 9*dt; p.m.position.addScaledVector(p.v, dt); p.life -= dt*1.1;
+    p.m.scale.setScalar(Math.max(p.life,0.001));
+    if(p.life<=0){ scene.remove(p.m); particles.splice(i,1); }
+  }
+}
+function frame(now){
+  const dt = Math.min(0.05, (now-last)/1000); last = now; time += dt;
+  updateTimer(dt);
+  if(THREE_OK){ update3D(dt); renderer.render(scene,camera); }
+  requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   GAME FLOW
+   ============================================================ */
+function setLegal(list){
+  S.legal = list;
+  const set = new Set(list);
+  tiles.forEach(t=>{
+    t.legal = set.has(t.i);
+    if(t.owner<0) t.mesh.material.emissive.setHex(t.legal ? P[S.turn].color : 0x000000);
+  });
+}
+function resetBoard(){
+  S.owner = Array(N).fill(-1); S.counts=[0,0]; S.turn=0; S.legal=[]; S.winner=null; S.queue=[];
+  tiles.forEach(t=>{
+    t.owner=-1; t.legal=false;
+    t.mesh.material.color.setHex(baseColor(t.i)); t.mesh.material.emissive.setHex(0x000000);
+    if(t.pawn){ t.mesh.remove(t.pawn); t.pawn=null; }
+  });
+}
+function showMenu(){
+  S.phase='idle'; S.winner=null; orbit.user=false; resize();
+  $('s-menu').classList.add('active'); $('s-end').classList.remove('active'); $('s-game').classList.add('hidden');
+  renderMenu();
+}
+function startGame(){
+  if(!THREE_OK){ toast('3D 引擎載入失敗,請確認網路連線後重新整理'); return; }
+  resetBoard();
+  $('s-menu').classList.remove('active'); $('s-end').classList.remove('active'); $('s-game').classList.remove('hidden');
+  updateHUD(); askQuestion();
+}
+function updateHUD(){
+  [0,1].forEach(i=>{
+    $('cnt'+i).textContent = S.counts[i];
+    $('pc'+i).classList.toggle('active', S.turn===i && S.phase!=='over' && S.phase!=='idle');
+    $('bar'+i).style.width = (S.counts[i]/N*100)+'%';
+  });
+  $('prog-text').textContent = `已佔領 ${S.counts[0]+S.counts[1]} / ${N} 格` + (cfg.goal==='half' ? ` · 先佔 ${HALF_GOAL} 格者勝` : '');
+}
+function askQuestion(){
+  S.phase = 'question'; S.q = makeQuestion(); S.timeLeft = cfg.time;
+  const p = P[S.turn], q = S.q, panel = $('qpanel');
+  panel.style.setProperty('--pc', p.css); $('pick-banner').classList.add('hidden');
+  panel.classList.remove('hidden'); $('q-fb').classList.add('hidden'); $('q-body').classList.remove('hidden');
+  $('q-who').textContent = `${p.name}(${p.title})的回合`;
+  $('q-type').textContent = q.type==='meaning' ? '意思猜成語' : '成語缺字補補看';
+  $('q-timer').classList.toggle('hidden', cfg.time<=0); $('q-timer-fill').style.width = '100%';
+  $('q-meaning').textContent = q.prompt;
+  const blank = $('q-blank');
+  if(q.type==='blank'){
+    blank.classList.remove('hidden');
+    blank.innerHTML = q.item.idiom.split('').map((ch,i)=> i===q.pos ? '<div class="ch gap">？</div>' : `<div class="ch">${esc(ch)}</div>`).join('');
+  } else blank.classList.add('hidden');
+  const box = $('q-options'); box.innerHTML = '';
+  q.options.forEach(o=>{
+    const b = document.createElement('button');
+    b.className = 'opt' + (q.type==='blank' ? ' char' : ''); b.textContent = o; b.dataset.v = o;
+    b.onclick = ()=>answer(o); box.appendChild(b);
+  });
+  updateHUD();
+}
+function updateTimer(dt){
+  if(S.phase!=='question' || cfg.time<=0) return;
+  S.timeLeft -= dt;
+  $('q-timer-fill').style.width = clamp(S.timeLeft/cfg.time*100,0,100)+'%';
+  if(S.timeLeft<=0) answer(null);
+}
+function answer(choice){
+  if(S.phase!=='question') return;
+  const q = S.q, ok = choice===q.answer; S.phase='feedback'; S.lastOk = ok;
+  document.querySelectorAll('#q-options .opt').forEach(b=>{
+    b.disabled = true;
+    if(b.dataset.v===q.answer) b.classList.add('right'); else if(b.dataset.v===choice) b.classList.add('wrong');
+  });
+  const p = P[S.turn], it = q.item;
+  const v = $('fb-verdict'); v.className = 'fb-verdict '+(ok?'ok':'no');
+  v.textContent = ok ? `答對了!${p.name}可以佔領一格` : (choice===null ? '時間到!換對手作答' : '答錯了…換對手作答');
+  $('fb-idiom').textContent = it.idiom; $('fb-zy').textContent = it.zhuyin||'';
+  $('fb-meaning').textContent = it.meaning||''; $('fb-al').textContent = it.allusion ? '典故:'+it.allusion : '';
+  $('fb-al').classList.toggle('hidden', !it.allusion);
+  $('fb-btn').textContent = ok ? '選擇要佔領的棋格 ▸' : `換 ${P[1-S.turn].name} 作答 ▸`;
+  $('q-fb').classList.remove('hidden'); $('q-body').classList.add('hidden'); $('q-timer').classList.add('hidden');
+  ok ? sfx.good() : sfx.bad();
+  updateHUD();
+}
+$('fb-btn').onclick = ()=>{
+  if(S.phase!=='feedback') return;
+  if(S.lastOk){
+    S.phase = 'pick'; setLegal(computeLegal(S.turn));
+    $('qpanel').classList.add('hidden');
+    const pb = $('pick-banner'); pb.style.setProperty('--pc', P[S.turn].css);
+    pb.textContent = `${P[S.turn].name},點選發亮的棋格來佔領!`; pb.classList.remove('hidden');
+  } else nextTurn();
+};
+function nextTurn(){ S.turn = 1-S.turn; askQuestion(); }
+
+function claim(i){
+  const p = S.turn, t = tiles[i];
+  S.phase = 'claiming'; setLegal([]); hoverIndex = -1;
+  S.owner[i] = p; S.counts[p]++; t.owner = p;
+  t.mesh.material.color.setHex(P[p].tile); t.mesh.material.emissive.setHex(P[p].color);
+  const pawn = makePawn(p); pawn.scale.setScalar(0.001); pawn.position.y = 0.15; t.mesh.add(pawn); t.pawn = pawn;
+  tween(0.55, k=>pawn.scale.setScalar(Math.max(0.001, 0.55*easeOutBack(k))));
+  burst(t.mesh.position, P[p].color, 18); figs[p].hop = 1; sfx.claim();
+  $('pick-banner').classList.add('hidden'); updateHUD();
+  if(checkEnd()) return;
+  setTimeout(()=>{ if(S.phase==='claiming') nextTurn(); }, 1000);
+}
+function checkEnd(){
+  let w = null;
+  if(cfg.goal==='half'){ if(S.counts[0]>=HALF_GOAL) w=0; else if(S.counts[1]>=HALF_GOAL) w=1; }
+  if(w===null && S.counts[0]+S.counts[1]>=N) w = S.counts[0]===S.counts[1] ? 'draw' : (S.counts[0]>S.counts[1]?0:1);
+  if(w===null) return false;
+  endGame(w); return true;
+}
+function endGame(w){
+  S.phase = 'over'; S.winner = w; updateHUD(); sfx.win();
+  $('qpanel').classList.add('hidden'); $('pick-banner').classList.add('hidden');
+  if(w!=='draw'){
+    const f = figs[w].group.position; let n=0;
+    const iv = setInterval(()=>{ burst(f.clone().setY(1.5), P[w].color, 14); if(++n>=6) clearInterval(iv); }, 380);
+  }
+  setTimeout(()=>{
+    const card = $('end-card');
+    if(w==='draw'){
+      card.style.setProperty('--pc','#EACD6B'); $('end-glyph').textContent='⚖'; $('end-title').textContent='平分秋色!';
+      $('end-line').textContent = '兩位君主勢均力敵,各佔了 25 格。';
+    } else {
+      card.style.setProperty('--pc',P[w].css); $('end-glyph').textContent = w===0?'♚':'♛';
+      $('end-title').textContent = `${P[w].name}(${P[w].title})獲勝!`;
+      $('end-line').textContent = `${P[w].name}佔領了 ${S.counts[w]} 座棋格,成為成語王國的統治者!`;
+    }
+    $('end-c0').textContent = S.counts[0]; $('end-c1').textContent = S.counts[1];
+    $('s-end').classList.add('active');
+  }, 1500);
+}
+$('btn-again').onclick = startGame;
+$('btn-menu').onclick = showMenu;
+$('btn-view').onclick = ()=>{ $('s-end').classList.remove('active'); toast('可以拖曳旋轉欣賞棋盤,下方「離開」回選單'); };
+let exitArmed = false;
+$('btn-exit').onclick = ()=>{
+  if(!exitArmed){ exitArmed=true; $('btn-exit').textContent='再按一次離開'; setTimeout(()=>{ exitArmed=false; $('btn-exit').textContent='離開'; },2500); return; }
+  exitArmed=false; $('btn-exit').textContent='離開'; showMenu();
+};
+
+/* ---------- menu ---------- */
+function chipRow(el, items, current, onPick){
+  el.innerHTML = '';
+  items.forEach(it=>{
+    const b = document.createElement('button'); b.className = 'chip'+(current===it.v?' on':'');
+    b.innerHTML = esc(it.label) + (it.n!==undefined ? `<small>${it.n}</small>` : '');
+    b.onclick = ()=>{ onPick(it.v); renderMenu(); }; el.appendChild(b);
+  });
+}
+function renderMenu(){
+  const st = [{v:'all', label:'全部星域', n:BANK.length}];
+  STATIONS.forEach(s=>{ const n = BANK.filter(b=>b.station===s).length; if(n) st.push({v:s,label:s,n}); });
+  chipRow($('station-chips'), st, cfg.station, v=>cfg.station=v);
+  chipRow($('time-chips'), [{v:0,label:'不限時'},{v:30,label:'30 秒'},{v:15,label:'15 秒'}], cfg.time, v=>cfg.time=v);
+  chipRow($('goal-chips'), [{v:'full',label:'佔滿 50 格'},{v:'half',label:`先佔 ${HALF_GOAL} 格(過半即勝)`}], cfg.goal, v=>cfg.goal=v);
+  $('menu-meta').innerHTML = `題庫共 ${BANK.length} 題 · 同一台裝置,兩位玩家輪流作答`;
+}
+$('btn-start').onclick = startGame;
+
+/* ---------- import ---------- */
+let parsedRows = null;
+function resetImportUI(){
+  parsedRows=null; $('import-summary').classList.remove('show'); $('preview-table').classList.remove('show');
+  $('preview-table').innerHTML=''; $('btn-apply-import').disabled=true; $('file-input').value='';
+}
+$('btn-open-import').onclick = ()=>{ $('import-modal').classList.add('active'); resetImportUI(); };
+$('btn-close-import').onclick = $('btn-cancel-import').onclick = ()=>$('import-modal').classList.remove('active');
+const dz=$('dropzone'), fi=$('file-input');
+dz.onclick=()=>fi.click();
+dz.addEventListener('dragover',e=>{e.preventDefault(); dz.classList.add('dragover');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('dragover'));
+dz.addEventListener('drop',e=>{e.preventDefault(); dz.classList.remove('dragover'); if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);});
+fi.addEventListener('change',e=>{ if(e.target.files.length) handleFile(e.target.files[0]); });
+function handleFile(file){
+  if(typeof XLSX==='undefined'){ toast('檔案解析元件載入失敗,請確認網路連線'); return; }
+  const r = new FileReader();
+  r.onload = e=>{
+    try{
+      const wb = XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      processRows(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}));
+    }catch(err){ toast('讀取失敗,請確認檔案格式是否正確'); console.error(err); }
+  };
+  r.readAsArrayBuffer(file);
+}
+function normStation(raw){ raw=(raw||'').toString().trim(); for(const s of STATIONS){ if(raw.includes(s)) return s; } return null; }
+function normLevel(raw){ const n=((raw||'').toString().match(/★/g)||[]).length; return n>=3?'★★★':n===2?'★★':'★'; }
+function processRows(rows){
+  let skipped=0; const out=[];
+  rows.forEach((r,i)=>{
+    const idiom=(r['成語']||'').toString().trim();
+    const station=normStation(r['星站關卡']||r['星站']||r['星域']);
+    if(idiom.length!==4 || !station){ skipped++; return; }
+    out.push({id:'custom_'+i+'_'+idiom, station, level:normLevel(r['難度']), idiom,
+      zhuyin:(r['注音']||'').toString().trim(), meaning:(r['意思']||'').toString().trim(),
+      allusion:(r['典故/由來']||r['典故']||r['由來']||'').toString().trim()});
+  });
+  parsedRows = out;
+  const sm=$('import-summary'); sm.classList.add('show');
+  sm.innerHTML = `共讀取 <b>${rows.length}</b> 筆,成功解析 <b>${out.length}</b> 筆`+(skipped?`,略過 <b>${skipped}</b> 筆(成語非四字,或星站關卡無法辨識)`:'')+'。';
+  const tb=$('preview-table');
+  if(out.length){
+    tb.classList.add('show');
+    tb.innerHTML = '<tr><th>星站</th><th>難度</th><th>成語</th><th>意思</th></tr>' +
+      out.slice(0,6).map(r=>`<tr><td>${esc(r.station)}</td><td>${esc(r.level)}</td><td>${esc(r.idiom)}</td><td>${esc((r.meaning||'—').slice(0,20))}</td></tr>`).join('') +
+      (out.length>6?`<tr><td colspan="4" style="text-align:center;color:var(--ink-faint)">…共 ${out.length} 筆</td></tr>`:'');
+  } else tb.classList.remove('show');
+  $('btn-apply-import').disabled = out.length===0;
+}
+$('btn-apply-import').onclick = async ()=>{
+  if(!parsedRows||!parsedRows.length) return;
+  const covered = new Set(parsedRows.map(r=>r.station));
+  BANK = DEFAULT_BANK.filter(b=>!covered.has(b.station)).concat(parsedRows);
+  await saveData('kingdom_bank', BANK);
+  $('import-modal').classList.remove('active');
+  if(cfg.station!=='all' && !BANK.some(b=>b.station===cfg.station)) cfg.station='all';
+  toast(`已套用自訂題庫,共 ${BANK.length} 題`); renderMenu();
+};
+$('btn-reset-bank').onclick = async ()=>{
+  BANK = JSON.parse(JSON.stringify(DEFAULT_BANK)); await saveData('kingdom_bank', null);
+  $('import-modal').classList.remove('active'); toast('已恢復內建100題題庫'); renderMenu();
+};
+
+/* ---------- init ---------- */
+(async function init(){
+  if(typeof THREE==='undefined'){
+    toast('3D 引擎載入失敗,請確認網路連線後重新整理頁面');
+  } else {
+    try{ buildScene(); }catch(e){ console.error(e); toast('此裝置無法啟動 3D 繪圖(WebGL)'); }
+  }
+  const sb = await loadData('kingdom_bank'); if(Array.isArray(sb) && sb.length) BANK = sb;
+  renderMenu();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
