@@ -108,7 +108,7 @@ body{background:var(--void); color:var(--ink); font-family:var(--font-body); ove
 .fb-zy{font-size:11px; letter-spacing:3px; color:var(--ink-faint); margin:3px 0 8px;}
 .fb-meaning{font-size:13.5px; line-height:1.7; margin-bottom:6px;}
 .fb-al{font-size:12.5px; line-height:1.75; color:var(--ink-dim); border-top:1px solid var(--line-soft); padding-top:8px; margin-bottom:12px;}
-.pick-banner{position:absolute; left:50%; bottom:22px; transform:translateX(-50%); padding:10px 22px; border-radius:22px; background:rgba(15,21,44,.92); border:1px solid var(--pc,var(--gold)); font-size:14px; letter-spacing:1px; white-space:nowrap; box-shadow:0 0 22px -4px var(--pc,var(--gold)); animation:pulse 1.6s ease-in-out infinite;}
+.pick-banner{position:absolute; left:50%; bottom:22px; transform:translateX(-50%); padding:10px 22px; border-radius:22px; background:rgba(15,21,44,.92); border:1px solid var(--pc,var(--gold)); font-size:14px; letter-spacing:1px; max-width:92vw; text-align:center; line-height:1.6; box-shadow:0 0 22px -4px var(--pc,var(--gold)); animation:pulse 1.6s ease-in-out infinite;}
 @keyframes pulse{0%,100%{transform:translateX(-50%) scale(1);} 50%{transform:translateX(-50%) scale(1.04);}}
 
 /* ---------- END ---------- */
@@ -174,7 +174,8 @@ body{background:var(--void); color:var(--ink); font-family:var(--font-body); ove
         ① 兩位玩家<b>輪流答題</b>,各扮演一位。<br>
         ② <b>答對</b>就能佔領一格;<b>答錯</b>則換對手作答。<br>
         ③ 佔領的棋格要<b>緊鄰自己的領地</b>(第一格從自己城堡那一側的邊緣開始),也能用來堵住對手的路!<br>
-        ④ 棋盤佔滿後,格數多的一方獲勝。<br>
+        ④ <b>吃子!</b>答對時,也可以選擇與自己領地相鄰、<b>金色閃爍</b>的對方棋子,把它吃掉並換成自己的棋子,對手的格數會 −1!<br>
+        ⑤ 棋盤佔滿後,格數多的一方獲勝。<br>
         <span style="color:var(--ink-faint);font-size:12px;">🖱 拖曳可旋轉視角,滾輪或雙指可縮放。</span>
       </div>
 
@@ -318,6 +319,7 @@ const sfx = {
   good(){ beep(660,.14,'triangle'); beep(880,.22,'triangle',.06,.1); },
   bad(){ beep(150,.32,'sawtooth',.06); },
   claim(){ beep(523,.12,'triangle'); beep(659,.12,'triangle',.06,.09); beep(784,.2,'triangle',.06,.18); },
+  capture(){ beep(180,.12,'square',.07); beep(330,.14,'triangle',.06,.08); beep(660,.22,'triangle',.06,.16); },
   win(){ [523,659,784,1047].forEach((f,i)=>beep(f,.25,'triangle',.07,i*.14)); },
 };
 
@@ -327,7 +329,7 @@ async function loadData(k){ try{ if(!window.storage) return null; const r=await 
 /* ============================================================
    GAME STATE
    ============================================================ */
-const S = {owner:[], turn:0, phase:'idle', counts:[0,0], legal:[], q:null, timeLeft:0, lastOk:false, queue:[], winner:null};
+const S = {owner:[], turn:0, phase:'idle', counts:[0,0], legal:[], caps:[], eaten:[0,0], q:null, timeLeft:0, lastOk:false, queue:[], winner:null};
 
 function neighbors(i){
   const r=Math.floor(i/COLS), c=i%COLS, out=[];
@@ -335,20 +337,19 @@ function neighbors(i){
   if(r>0) out.push(i-COLS); if(r<ROWS-1) out.push(i+COLS);
   return out;
 }
-function computeLegal(p){
-  const free = [];
-  for(let i=0;i<N;i++) if(S.owner[i]===-1) free.push(i);
-  const owned = [];
-  for(let i=0;i<N;i++) if(S.owner[i]===p) owned.push(i);
-  let legal;
+function computeOptions(p){
+  const free=[]; for(let i=0;i<N;i++) if(S.owner[i]===-1) free.push(i);
+  const owned=[]; for(let i=0;i<N;i++) if(S.owner[i]===p) owned.push(i);
+  let claims, caps=[];
   if(!owned.length){
-    legal = free.filter(i=> i%COLS===P[p].homeCol);
+    claims = free.filter(i=> i%COLS===P[p].homeCol);
   } else {
-    const set = new Set();
-    owned.forEach(i=>neighbors(i).forEach(j=>{ if(S.owner[j]===-1) set.add(j); }));
-    legal = Array.from(set);
+    const cs=new Set(), ks=new Set();
+    owned.forEach(i=>neighbors(i).forEach(j=>{ if(S.owner[j]===-1) cs.add(j); else if(S.owner[j]===1-p) ks.add(j); }));
+    claims=Array.from(cs); caps=Array.from(ks);
   }
-  return legal.length ? legal : free;   // 沒有合法棋格時,開放所有空格
+  if(!claims.length && !caps.length) claims = free;   // 無處可走時開放所有空格
+  return {claims, caps};
 }
 
 /* ---------- questions ---------- */
@@ -471,7 +472,7 @@ function buildScene(){
     mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData.i = i;
     mesh.add(new THREE.LineSegments(eg, em));
     scene.add(mesh); tileMeshes.push(mesh);
-    tiles.push({i, mesh, owner:-1, legal:false, pawn:null});
+    tiles.push({i, mesh, owner:-1, legal:false, capture:false, pawn:null});
   }
 
   // 國王與女王
@@ -585,10 +586,14 @@ function update3D(dt){
   // tiles
   for(const t of tiles){
     let ty = 0, ei = 0;
-    if(t.owner>=0){ ty = 0.14; ei = 0.18; }
+    if(t.owner>=0){
+      ty = 0.14; ei = 0.18;
+      if(t.capture){ ty = 0.2; ei = 0.4 + 0.35*(0.5+0.5*Math.sin(time*6)); if(hoverIndex===t.i){ ty = 0.3; ei = 0.95; } }
+    }
     else if(t.legal){ ty = 0.12; ei = 0.3 + 0.3*(0.5+0.5*Math.sin(time*5)); if(hoverIndex===t.i){ ty = 0.24; ei = 0.85; } }
     t.mesh.position.y += (ty-t.mesh.position.y)*Math.min(1,dt*10);
     t.mesh.material.emissiveIntensity = ei;
+    if(t.pawn) t.pawn.rotation.z = t.capture ? Math.sin(time*9)*0.14 : 0;
   }
   // figures
   figs.forEach((f,p)=>{
@@ -624,18 +629,19 @@ function frame(now){
 /* ============================================================
    GAME FLOW
    ============================================================ */
-function setLegal(list){
-  S.legal = list;
-  const set = new Set(list);
+function setLegal(claims, caps=[]){
+  S.legal = claims.concat(caps); S.caps = caps;
+  const set = new Set(S.legal), capSet = new Set(caps);
   tiles.forEach(t=>{
-    t.legal = set.has(t.i);
+    t.legal = set.has(t.i); t.capture = capSet.has(t.i);
     if(t.owner<0) t.mesh.material.emissive.setHex(t.legal ? P[S.turn].color : 0x000000);
+    else t.mesh.material.emissive.setHex(t.capture ? 0xFFD35A : P[t.owner].color);
   });
 }
 function resetBoard(){
-  S.owner = Array(N).fill(-1); S.counts=[0,0]; S.turn=0; S.legal=[]; S.winner=null; S.queue=[];
+  S.owner = Array(N).fill(-1); S.counts=[0,0]; S.turn=0; S.legal=[]; S.caps=[]; S.eaten=[0,0]; S.winner=null; S.queue=[];
   tiles.forEach(t=>{
-    t.owner=-1; t.legal=false;
+    t.owner=-1; t.legal=false; t.capture=false;
     t.mesh.material.color.setHex(baseColor(t.i)); t.mesh.material.emissive.setHex(0x000000);
     if(t.pawn){ t.mesh.remove(t.pawn); t.pawn=null; }
   });
@@ -696,7 +702,7 @@ function answer(choice){
   });
   const p = P[S.turn], it = q.item;
   const v = $('fb-verdict'); v.className = 'fb-verdict '+(ok?'ok':'no');
-  v.textContent = ok ? `答對了!${p.name}可以佔領一格` : (choice===null ? '時間到!換對手作答' : '答錯了…換對手作答');
+  v.textContent = ok ? `答對了!${p.name}可以佔領一格` + (computeOptions(S.turn).caps.length ? ',或吃掉對方的棋子' : '') : (choice===null ? '時間到!換對手作答' : '答錯了…換對手作答');
   $('fb-idiom').textContent = it.idiom; $('fb-zy').textContent = it.zhuyin||'';
   $('fb-meaning').textContent = it.meaning||''; $('fb-al').textContent = it.allusion ? '典故:'+it.allusion : '';
   $('fb-al').classList.toggle('hidden', !it.allusion);
@@ -708,25 +714,46 @@ function answer(choice){
 $('fb-btn').onclick = ()=>{
   if(S.phase!=='feedback') return;
   if(S.lastOk){
-    S.phase = 'pick'; setLegal(computeLegal(S.turn));
+    S.phase = 'pick'; const o = computeOptions(S.turn); setLegal(o.claims, o.caps);
     $('qpanel').classList.add('hidden');
     const pb = $('pick-banner'); pb.style.setProperty('--pc', P[S.turn].css);
-    pb.textContent = `${P[S.turn].name},點選發亮的棋格來佔領!`; pb.classList.remove('hidden');
+    pb.textContent = o.caps.length ? `${P[S.turn].name},點選發亮棋格佔領,或點金色閃爍的敵方棋子吃掉它!` : `${P[S.turn].name},點選發亮的棋格來佔領!`; pb.classList.remove('hidden');
   } else nextTurn();
 };
 function nextTurn(){ S.turn = 1-S.turn; askQuestion(); }
 
-function claim(i){
-  const p = S.turn, t = tiles[i];
-  S.phase = 'claiming'; setLegal([]); hoverIndex = -1;
-  S.owner[i] = p; S.counts[p]++; t.owner = p;
-  t.mesh.material.color.setHex(P[p].tile); t.mesh.material.emissive.setHex(P[p].color);
+function placePawn(t,p){
   const pawn = makePawn(p); pawn.scale.setScalar(0.001); pawn.position.y = 0.15; t.mesh.add(pawn); t.pawn = pawn;
   tween(0.55, k=>pawn.scale.setScalar(Math.max(0.001, 0.55*easeOutBack(k))));
-  burst(t.mesh.position, P[p].color, 18); figs[p].hop = 1; sfx.claim();
+}
+function claim(i){
+  const p = S.turn, q = 1-p, t = tiles[i], cap = S.owner[i]===q;
+  S.phase = 'claiming'; setLegal([]); hoverIndex = -1;
+  S.owner[i] = p; S.counts[p]++; t.owner = p;
+  if(cap){ S.counts[q]--; S.eaten[p]++; }
   $('pick-banner').classList.add('hidden'); updateHUD();
-  if(checkEnd()) return;
-  setTimeout(()=>{ if(S.phase==='claiming') nextTurn(); }, 1000);
+  const finish = ()=>{ if(checkEnd()) return; setTimeout(()=>{ if(S.phase==='claiming') nextTurn(); }, cap?900:1000); };
+  if(!cap){
+    t.mesh.material.color.setHex(P[p].tile); t.mesh.material.emissive.setHex(P[p].color);
+    placePawn(t,p); burst(t.mesh.position, P[p].color, 18); figs[p].hop = 1; sfx.claim();
+    finish(); return;
+  }
+  // 吃子:相鄰的己方棋子撲向目標,擊落對方棋子後佔據該格
+  const atkTile = shuffle(neighbors(i).filter(j=>S.owner[j]===p && j!==i && tiles[j].pawn))[0];
+  const atk = atkTile!==undefined ? tiles[atkTile].pawn : null;
+  const dx = atk ? t.mesh.position.x - tiles[atkTile].mesh.position.x : 0;
+  const dz = atk ? t.mesh.position.z - tiles[atkTile].mesh.position.z : 0;
+  let hit = false; figs[p].hop = 1; sfx.capture();
+  tween(0.6, k=>{
+    if(atk){ const sn = Math.sin(Math.min(1,k*1.6)*Math.PI); atk.position.set(dx*0.9*sn, 0.15+0.45*sn, dz*0.9*sn); }
+    if(!hit && k>=0.3){
+      hit = true;
+      if(t.pawn){ t.mesh.remove(t.pawn); t.pawn = null; }
+      burst(t.mesh.position, P[q].color, 26);
+      t.mesh.material.color.setHex(P[p].tile); t.mesh.material.emissive.setHex(P[p].color);
+      placePawn(t,p);
+    }
+  }, ()=>{ if(atk) atk.position.set(0,0.15,0); finish(); });
 }
 function checkEnd(){
   let w = null;
@@ -744,13 +771,14 @@ function endGame(w){
   }
   setTimeout(()=>{
     const card = $('end-card');
+    const eat = ` (雷伊吃子 ${S.eaten[0]} 次,露比吃子 ${S.eaten[1]} 次)`;
     if(w==='draw'){
       card.style.setProperty('--pc','#EACD6B'); $('end-glyph').textContent='⚖'; $('end-title').textContent='平分秋色!';
-      $('end-line').textContent = '兩位君主勢均力敵,各佔了 25 格。';
+      $('end-line').textContent = '兩位君主勢均力敵,各佔了 25 格。' + eat;
     } else {
       card.style.setProperty('--pc',P[w].css); $('end-glyph').textContent = w===0?'♚':'♛';
       $('end-title').textContent = `${P[w].name}(${P[w].title})獲勝!`;
-      $('end-line').textContent = `${P[w].name}佔領了 ${S.counts[w]} 座棋格,成為成語王國的統治者!`;
+      $('end-line').textContent = `${P[w].name}佔領了 ${S.counts[w]} 座棋格,成為成語王國的統治者!` + eat;
     }
     $('end-c0').textContent = S.counts[0]; $('end-c1').textContent = S.counts[1];
     $('s-end').classList.add('active');
