@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>像素數學拳王</title>
+<meta name="claude:search" content="像素風格的雙人拳擊問答遊戲。兩位玩家輪流回答國小五年級下學期數學選擇題，答對即可出拳攻擊對手。共有三名角色與一百道題目。">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f1ecff;--panel:#fff;--ink:#241b3a;--gold:#ffcc33;--p1:#d93a4a;--p2:#2867c9;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1a1330;--panel:#2b2147;--ink:#f6f1ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1a1330;--panel:#2b2147;--ink:#f6f1ff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:DotGothic16,"Microsoft JhengHei",sans-serif}
+main{max-width:720px;margin:auto;padding:12px;text-align:center}
+h1{margin:4px 0 10px;font-size:1.7rem}
+canvas{width:100%;image-rendering:pixelated;border:4px solid var(--ink)}
+.row{display:flex;gap:10px;justify-content:space-between}
+.hp{flex:1;text-align:left}.hp:last-child{text-align:right}
+.bar{height:16px;border:3px solid var(--ink)}.bar i{display:block;height:100%}
+.hp:last-child i{margin-left:auto}
+#panel{background:var(--panel);border:4px solid var(--ink);padding:12px;margin-top:10px;min-height:230px}
+button{font:inherit;font-size:1.1rem;background:var(--panel);color:var(--ink);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:10px;margin:6px;cursor:pointer}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid var(--gold)}
+.opts{display:grid;grid-template-columns:1fr 1fr}
+.big{background:var(--gold);color:#241b3a}
+</style>
+</head>
+<body>
+<main>
+<h1>像素數學拳王</h1>
+<div class="row" id="hud"></div>
+<canvas id="c" width="320" height="160" aria-label="拳擊擂台"></canvas>
+<div id="panel"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const fr=(n,d)=>{const g=gcd(n,d);n/=g;d/=g;return d==1?''+n:n+'/'+d};
+const num=x=>''+Math.round(x*10000)/10000;
+function Q(q,a,w,step){
+  const o=[a];
+  for(const x of w) if(o.length<4&&!o.includes(x))o.push(x);
+  for(let i=1;o.length<4;i++){
+    const m=a.match(/^(\d+)\/(\d+)(.*)$/);
+    const x=m?fr(+m[1]+i,+m[2])+m[3]:a.replace(/[\d.]+/,v=>num(+v+i*(step||1)));
+    if(!o.includes(x))o.push(x);
+  }
+  return {q,a,o};
+}
+function make(i){
+  const k=Math.floor(i/10),n=k%4+3;
+  switch(i%10){
+  case 0:{const b=2*k+7,a=k%5+2;return Q(`${a}/${b} × ${n} = ?`,fr(a*n,b),[fr(a,b*n),fr(a+n,b),fr(a*n,b*n)])}
+  case 1:{const a=k+2,b=k+3,c=k%3+2,d=2*c+1;return Q(`${a}/${b} × ${c}/${d} = ?`,fr(a*c,b*d),[fr(a*d,b*c),fr(a+c,b+d),fr(a*c,b+d)])}
+  case 2:{const a=k+2,b=k+5;return Q(`${a}/${b} ÷ ${n} = ?`,fr(a,b*n),[fr(a*n,b),fr(a,b+n),fr(b,a*n)])}
+  case 3:{const a=12+7*k,b=k%7+3,p=a*b/100;return Q(`${a/10} × ${b/10} = ?`,num(p),[num(p*10),num(p/10),num((a+b)/10)],.1)}
+  case 4:{const d=k%7+3,t=17+13*k;return Q(`${num(t*d/100)} ÷ ${d} = ?`,num(t/100),[num(t/10),num(t/1000),num(t/100+.1)],.01)}
+  case 5:{const l=k+6,w=k%4+2,h=k%5+3,v=l*w*h;return Q(`長方體長 ${l} 公分、寬 ${w} 公分、高 ${h} 公分，體積是多少？`,v+' 立方公分',[(l+w+h)+' 立方公分',2*(l*w+w*h+l*h)+' 立方公分',(l*w+h)+' 立方公分'])}
+  case 6:{const s=k+2;return Q(`邊長 ${s} 公分的正方體，表面積是多少？`,6*s*s+' 平方公分',[s*s*s+' 平方公分',4*s*s+' 平方公分',12*s+' 平方公分'],2)}
+  case 7:{if(k%2){const t=k+2;return k%4==1?Q(`${t} 公噸 = ? 公斤`,t*1000+' 公斤',[t*100+' 公斤',t*10+' 公斤',t*10000+' 公斤']):Q(`${t} 公頃 = ? 平方公尺`,t*10000+' 平方公尺',[t*100+' 平方公尺',t*1000+' 平方公尺',t*100000+' 平方公尺'])}
+    const a=10*(k/2+2),v=a*20*10/1000;return Q(`水槽內部長 ${a}、寬 20、深 10 公分，容積是幾公升？`,num(v)+' 公升',[num(v*10)+' 公升',num(v*1000)+' 公升',num(v/10)+' 公升'])}
+  case 8:{const t=[20,25,50][k%3],x=k+3,p=x*100/t;return Q(`${t} 人中有 ${x} 人戴眼鏡，戴眼鏡的人占百分之幾？`,num(p)+'%',[x+'%',num(100-p)+'%',num(p/10)+'%'],3)}
+  default:{if(k%2){const s=10+3*k,t=(2*60+s)*n;const f=v=>`${Math.floor(v/60)} 分 ${v%60} 秒`;return Q(`跑一圈要 2 分 ${s} 秒，跑 ${n} 圈要多久？`,f(t),[f(t+60),f(t-60),f(t+10)])}
+    const p=100*(k+3),d=9-k/2;return Q(`定價 ${p} 元的球鞋打 ${d} 折，要付多少元？`,p*d/10+' 元',[p-d+' 元',p*(10-d)/10+' 元',p-d*10+' 元'],10)}
+  }
+}
+const BANK=Array.from({length:100},(_,i)=>make(i));
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const CH=[{n:'火龍',c:'#e8483f',h:'#a3244f',l:'#e0557a',s:'#ffd3b0',e:'#d9861c',style:0},{n:'冰熊',c:'#35a7d8',h:'#bcd3e8',l:'#f4fbff',s:'#e9ae80',e:'#1f7a8c',style:1},{n:'雷蜂',c:'#f5c518',h:'#4b2a86',l:'#8a5fd0',s:'#a86b45',e:'#3f9b45',style:2}];
+let P,turn,deck,phase='pick',timer,left,hits,last=0,fx={who:-1,t:0,sp:false};
+const ctx=$('c').getContext('2d');
+const R=(c,x,y,w,h)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+function boxer(ch,x,dir,punch,hurt){
+  ctx.save();ctx.translate(x,0);ctx.scale(dir,1);
+  const f=(c,a,y,w,h)=>R(hurt?'#fff':c,a,y,w,h);
+  const r=(c,a,y,w,h)=>{R('#1a1025',a-1,y-1,w+2,h+2);f(c,a,y,w,h)};
+  const glove=(a,y)=>{r(ch.c,a,y+3,20,12);r(ch.c,a+3,y,14,18);f('#fff',a+5,y+3,5,3);f('#fff',a,y+6,3,7)};
+  if(ch.style==0){r(ch.h,-30,54,12,30);r(ch.h,-26,46,14,14)}
+  if(ch.style==2){r(ch.h,-22,30,14,14);r(ch.h,10,30,14,14);f(ch.l,-19,33,6,4);f(ch.l,13,33,6,4)}
+  r(ch.s,-11,118,9,18);r(ch.s,6,118,9,18);
+  r('#2a2440',-13,134,14,9);r('#2a2440',5,134,15,9);f('#fff',-11,135,9,2);f('#fff',8,135,9,2);
+  r(ch.s,-11,84,23,22);
+  if(ch.style!=1)r(ch.c,-11,86,23,14);
+  r(ch.c,-13,104,27,17);f('#fff',-13,104,27,4);f('#1a1025',0,112,2,9);
+  r(ch.s,-3,80,9,6);
+  r(ch.s,-16,50,33,31);
+  r(ch.h,-19,42,38,15);r(ch.h,-19,55,8,20);f(ch.l,-10,45,18,3);
+  for(let i=0;i<4;i++)f(ch.h,-12+i*8,56,7,8-(i%2)*4);
+  if(ch.style==1){r(ch.h,-14,35,9,8);r(ch.h,-1,32,10,11);r(ch.h,12,37,8,8)}
+  if(ch.style==0)f('#fff',-19,52,38,4);
+  for(const a of [-4,9]){f('#1a1025',a-1,64,8,2);f('#fff',a,66,6,9);f(ch.e,a+1,66,5,9);f('#1a1025',a+3,68,3,5);f('#fff',a+1,67,2,3)}
+  f('#f58c8c',-9,75,5,2);f('#7a2630',5,77,7,2);
+  if(punch){r(ch.s,10,88,punch+4,8);glove(12+punch,83)}
+  else{r(ch.s,10,92,10,8);glove(17,76)}
+  r(ch.s,-12,90,8,10);glove(-18,94);
+  ctx.restore();
+}
+function draw(now){
+  ctx.setTransform(2,0,0,2,0,0);
+  R('#241b3a',0,0,160,80);
+  for(let i=0;i<120;i++)R(['#5b4a86','#7a4f6d','#46618c'][i%3],(i*23)%158,4+(i%4)*9+((now/300+i)&1),4,4);
+  R('#c9d6ea',0,66,160,9);R('#2867c9',0,75,160,5);
+  ['#d93a4a','#fff','#2867c9'].forEach((c,i)=>R(c,6,38+i*9,148,1));
+  R('#d93a4a',3,32,4,40);R('#2867c9',153,32,4,40);
+  ctx.setTransform(1,0,0,1,0,0);
+  if(!P)CH.forEach((c,i)=>boxer(c,64+i*96,1,0,false));
+  if(P){
+    const on=now-fx.t<280;
+    P.forEach((p,i)=>{
+      const atk=on&&fx.who==i,hurt=on&&fx.who!=i&&now-fx.t>100;
+      boxer(CH[p.ch],(i?204:116)+(atk?(i?-20:20):0)+(hurt?(i?10:-10):0),i?-1:1,atk?18:0,hurt&&(now/60&1));
+    });
+    if(on){const x=fx.who?140:180,s=fx.sp?22:11;R('#ffcc33',x-s,89,s*2+4,6);R('#ffcc33',x-1,92-s,6,s*2)}
+  }
+  requestAnimationFrame(draw);
+}
+function hud(){
+  $('hud').innerHTML=P?P.map((p,i)=>`<div class="hp">玩家${i+1} ${CH[p.ch].n}　${p.hp}/50<div class="bar"><i style="width:${p.hp*2}%;background:var(--p${i+1})"></i></div>連續答對 ${p.streak}/5${p.sp?'　特別攻擊 ×'+p.sp:''}</div>`).join(''):'';
+}
+function show(h){$('panel').innerHTML=h}
+function btn(label,fn,cls,parent){const b=document.createElement('button');b.textContent=label;b.className=cls||'';b.onclick=fn;(parent||$('panel')).append(b);return b}
+function pick(sel=[]){
+  phase='pick';P=null;hud();
+  show(`<p>玩家${sel.length+1}，請選擇角色</p>`);
+  CH.forEach((c,i)=>{const b=btn(c.n,()=>{const s=[...sel,i];s.length<2?pick(s):start(s)});b.style.borderBottom=`10px solid ${c.c}`});
+}
+function start(s){P=s.map(ch=>({ch,hp:50,streak:0,sp:0}));turn=0;deck=[];ask()}
+function ask(){
+  phase='ask';hud();
+  if(!deck.length)deck=shuffle([...BANK]);
+  const q=deck.pop(),opts=shuffle([...q.o]);
+  show(`<p style="color:var(--p${turn+1})">輪到玩家${turn+1}作答</p><p style="font-size:1.25rem">${q.q}</p><div class="opts"></div>`);
+  opts.forEach((o,i)=>btn(`${i+1}. ${o}`,()=>answer(o==q.a,q),'',$('panel').querySelector('.opts')));
+}
+function answer(ok,q){
+  if(phase!='ask')return;
+  const p=P[turn];
+  if(!ok){p.streak=0;phase='wait';hud();show(`<p>答錯了！</p><p>${q.q}</p><p>正確答案：${q.a}</p>`);btn('換對手作答',next,'big');return}
+  if(++p.streak==5){p.sp++;p.streak=0}
+  phase='ready';hud();
+  show(`<p>答對了！玩家${turn+1}準備出拳</p><p>10 秒內最多攻擊 3 次</p>`);
+  btn('開始攻擊',attackPhase,'big');
+}
+function attackPhase(){
+  phase='atk';hits=3;left=Date.now()+10000;
+  const key=turn?['L','K']:['A','S'];
+  show(`<p id="info"></p>`);
+  btn(`普通攻擊（${key[0]}）`,()=>punch(false),'big');
+  if(P[turn].sp)btn(`特別攻擊（${key[1]}）`,()=>punch(true),'big').id='spb';
+  tick();timer=setInterval(tick,100);
+}
+function tick(){
+  const s=Math.max(0,(left-Date.now())/1000);
+  $('info').textContent=`剩下 ${s.toFixed(1)} 秒，還能攻擊 ${hits} 次`;
+  if(!s)end();
+}
+function punch(sp){
+  const p=P[turn],now=performance.now();
+  if(phase!='atk'||now-last<450||(sp&&!p.sp))return;
+  last=now;hits--;if(sp){p.sp--;if(!p.sp)$('spb').disabled=true}
+  const foe=P[1-turn];foe.hp=Math.max(0,foe.hp-(sp?5:1));
+  fx={who:turn,t:now,sp};hud();tick();
+  if(!foe.hp){clearInterval(timer);phase='over';show(`<h2>玩家${turn+1}的${CH[p.ch].n}是拳王！</h2>`);btn('再比一場',()=>pick(),'big')}
+  else if(!hits)end();
+}
+function end(){
+  if(phase!='atk')return;
+  clearInterval(timer);phase='wait';
+  show('<p>攻擊結束</p>');btn('換對手作答',next,'big');
+}
+function next(){turn=1-turn;ask()}
+addEventListener('keydown',e=>{
+  if(e.repeat)return;
+  const k=e.key.toUpperCase();
+  if(phase=='ask'&&'1234'.includes(k))$('panel').querySelectorAll('.opts button')[k-1]?.click();
+  if(phase=='atk'){const m=turn?['L','K']:['A','S'];if(k==m[0])punch(false);if(k==m[1])punch(true)}
+});
+pick();requestAnimationFrame(draw);
+</script>
+</body>
+</html>
