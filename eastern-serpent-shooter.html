@@ -100,13 +100,13 @@ function update(){
   if(d.on&&c===80){white=14;boom(d.x-46,d.y+8,50,'#ff3a1a',9);ring(d.x-46,d.y+8,'#ff6a3d')}
   if(d.fire){shake=8;const bx=Math.random()*(d.x-50);boom(bx,d.y+8,3,Math.random()<.5?'#ff4a1a':'#9fdcff',6);if(p.x<d.x-30&&Math.abs(p.y-d.y-8)<38)die(3)}
   if(d.seg.some((q,i)=>hit(q,p,i?22:40)))die(3);
-  for(const h of shots)if(!h.dead&&d.x<940&&d.seg.some((q,i)=>hit(h,q,i?20:38))){d.hp-=h.d;h.dead=1;boom(h.x,h.y,4,'#c8ff9a',3)}
+  for(const h of shots)if(!h.dead&&d.x<940&&d.seg.some((q,i)=>hit(h,q,i?20:38))){d.hp-=h.d*.5;h.dead=1;boom(h.x,h.y,4,'#c8ff9a',3)}
   if(d.hp<=0){d.seg.forEach(q=>boom(q.x,q.y,14,'#5dff7a',7));ring(d.x,d.y,'#c8ff9a');score+=3000;items.push({x:Math.min(d.x,900),y:d.y,k:'血'},{x:Math.min(d.x+60,940),y:d.y,k:'力'});shake=25;dragon=null}
   else if(t>1550&&d.x>1080)dragon=null;
  }
  shots.forEach(h=>{h.x+=h.vx;h.y+=h.vy;
   for(const f of foes)if(!h.dead&&f.hp>0&&hit(h,f,f.r+(h.l?14:6))){f.hp-=h.d;if(!h.l)h.dead=1;boom(h.x,h.y,4,'#fff6a0',3);if(f.hp<=0){score+=100;boom(f.x,f.y,28,'#ff9d3b',6);ring(f.x,f.y,'#ffd45a');if(!f.squad&&Math.random()<.35||f.squad&&Math.random()<.2)items.push({x:f.x,y:f.y,k:['力','力','速','影','盾','血'][Math.random()*6|0]})}}
-  if(boss&&!h.dead&&boss.x<=800&&hit(h,boss,62)){boss.hp-=h.d;h.dead=1;boss.hurt=4;boom(h.x,h.y,6,'#fff6a0',4)}
+  if(boss&&!h.dead&&boss.x<=800&&hit(h,boss,62)){boss.hp-=h.d*.5;h.dead=1;boss.hurt=4;boom(h.x,h.y,6,'#fff6a0',4)}
  });
  if(boss&&boss.hp<=0){const b=boss;if(!b.dying){b.dying=110;eshots=[]}b.dying--;shake=12;
   if(b.dying%9===0){const x=b.x+Math.random()*140-70,y=b.y+Math.random()*180-90;boom(x,y,40,'#ff9d3b',8);ring(x,y,'#fff');white=5}
