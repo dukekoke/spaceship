@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>羽蛇戰機：眾神之海</title>
-<meta name="claude:search" content="原創橫向捲軸射擊遊戲。駕駛瑪雅羽蛇戰機飛越希臘風景，拾取強化道具，挑戰五關埃及神明魔王。支援鍵盤與觸控。">
+<meta name="claude:search" content="原創橫向捲軸射擊遊戲。駕駛瑪雅羽蛇戰機飛越希臘風景，拾取強化道具，挑戰十關埃及神明魔王。支援鍵盤與觸控。">
 <style>
 :root{color-scheme:light dark;--bg:#efe8da;--fg:#17253d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1730;--fg:#efe8da}}
@@ -24,14 +24,31 @@ const S=[
  {n:'黃昏神殿',boss:'索貝克',e:'🐊',sky:['#5b3a78','#f59a5b'],col:'#e8cdb0',hp:130,p:'aim'},
  {n:'奧林帕斯雲海',boss:'荷魯斯',e:'🦅',sky:['#3d6fb5','#e9f1fb'],col:'#fff',hp:170,p:'ring'},
  {n:'風暴迷宮',boss:'賽特',e:'🌪️',sky:['#1f2a35','#7b6a58'],col:'#a9a294',hp:210,p:'spiral'},
- {n:'星界神域',boss:'太陽神 拉',e:'☀️',sky:['#070b22','#6b2a2a'],col:'#d9b45a',hp:280,p:'all'}];
+ {n:'月下庭園',boss:'芭絲特',sky:['#243b6b','#c9a6d8'],col:'#efe6ff',hp:220,p:'aim'},
+ {n:'智慧圖書館',boss:'托特',sky:['#12505c','#bfe3cf'],col:'#e9f3e6',hp:230,p:'ring'},
+ {n:'花海劇場',boss:'哈索爾',sky:['#b9567a','#ffd9b0'],col:'#fff0e4',hp:240,p:'fan'},
+ {n:'赤焰火山',boss:'塞赫麥特',sky:['#3b0d0d','#e8612c'],col:'#b08a7a',hp:250,p:'spiral'},
+ {n:'冥河彼岸',boss:'歐西里斯',sky:['#06201c','#3f7d5a'],col:'#9fbfa8',hp:260,p:'all'},
+ {n:'星界神域',boss:'太陽神 拉',e:'☀️',sky:['#070b22','#6b2a2a'],col:'#d9b45a',hp:320,p:'all'}];
 let st='title',lv=0,t,score=0,p,shots,foes,eshots,items,boss,keys={},drag=null,flash=0,parts=[],rings=[],shake=0,white=0;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function boom(x,y,n,c,v=5){for(let i=0;i<n;i++){const a=Math.random()*6.283,s=Math.random()*v+1;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:20+Math.random()*25,c,r:2+Math.random()*4})}}
 const ring=(x,y,c)=>rings.push({x,y,r:8,l:24,c});
 function reset(){t=0;shots=[];foes=[];eshots=[];items=[];boss=null;p.x=120;p.y=270;p.inv=120;p.hp=5;parts=[];rings=[];shake=0;white=0;flash=150}
 function newGame(){score=0;lv=0;p={lives:3,pow:0,spd:5,opt:0,sh:0,cd:0,trail:[]};reset();st='play'}
-function go(){if(st==='title'||st==='win')newGame();else if(st==='over'){p.lives=3;reset();st='play'}else if(st==='clear'){lv++;reset();st='play'}else if(st==='pause')st='play'}
+const STORY=[
+ ['阿努比斯是胡狼頭的神，掌管木乃伊製作，守護墓地。','傳說冥王歐西里斯遇害後，是他協助保存遺體。','在亡者的審判中，他把心臟和真理羽毛放上天秤。','心若不比羽毛重，亡者才能前往美好的來世。'],
+ ['索貝克是鱷魚頭的尼羅河之神，象徵力量與豐饒。','古埃及人害怕河中的鱷魚，也祈求牠的神保護自己。','人們相信尼羅河帶來的肥沃土地，和他的力量有關。','康翁波神殿便供奉著他，那裡還發現了鱷魚木乃伊。'],
+ ['荷魯斯是隼頭的天空之神，是歐西里斯與伊西斯之子。','為了替父親討回王位，他和叔叔賽特長年爭鬥。','戰鬥中他的眼睛受傷，後來由智慧之神托特治好。','「荷魯斯之眼」從此成為守護與復原的象徵。'],
+ ['賽特掌管沙漠、風暴與混亂。','他因嫉妒而害死兄長歐西里斯，奪走王位，','後來與姪子荷魯斯爭戰多年，最終失去王權。','但他也曾站在太陽船上，幫助拉擊退巨蛇阿佩普。'],
+ ['芭絲特是貓頭女神，守護家庭，也帶來歡樂。','古埃及人很珍惜貓，因為貓能捕鼠、保護糧食。','布巴斯提斯城是崇拜她的中心，','每年節慶，人們乘船前往，一路唱歌奏樂。'],
+ ['托特是朱鷺頭的神，掌管智慧、文字與月亮。','傳說他發明了文字，是書記官的守護神。','在亡者的審判中，他負責記下秤量結果。','他也治好了荷魯斯受傷的眼睛。'],
+ ['哈索爾是愛、音樂、舞蹈與母性的女神。','她常以母牛，或頭戴牛角與日輪的模樣出現。','人們相信她帶來喜悅，也照顧母親和孩子。','丹德拉神殿是供奉她的著名聖地。'],
+ ['塞赫麥特是獅頭女神，掌管戰爭與醫療。','傳說拉派她懲罰人類，她的怒火卻停不下來。','眾神把啤酒染紅，讓她誤以為是鮮血而喝下，','她醉倒睡著後，人類才得以保全。'],
+ ['歐西里斯是冥界之王，也象徵重生與作物生長。','他原本是人間的君王，後來被弟弟賽特害死。','妻子伊西斯找回他的遺體，使他重獲生命，','從此他在冥界主持亡者的審判。'],
+ ['拉是古埃及的太陽神，常以隼頭、頂著日輪的形象出現。','白天，他乘著太陽船橫越天空，把光帶給世界。','夜晚，他穿越冥界，與混亂巨蛇阿佩普交戰。','每天清晨他重新升起，象徵秩序與重生。']];
+let lock=0;
+function go(){if(performance.now()<lock)return;if(st==='title'||st==='win')newGame();else if(st==='over'){p.lives=3;reset();st='play'}else if(st==='clear'){lv++;reset();st='play'}else if(st==='pause')st='play'}
 addEventListener('keydown',e=>{if(e.key===' '||e.key.startsWith('Arrow'))e.preventDefault();const k=e.key.toLowerCase();keys[k]=1;if((k===' '||k==='enter')&&st!=='play'&&!e.repeat)go();if(k==='p'){if(st==='play')st='pause';else if(st==='pause')st='play'}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
 addEventListener('blur',()=>{keys={};if(st==='play')st='pause'});
@@ -61,15 +78,15 @@ function update(){
  const opts=[];for(let i=1;i<=p.opt;i++){const q=p.trail[i*16];if(q)opts.push(q)}
  if((keys[' ']||drag)&&--p.cd<=0){fire(p);opts.forEach(fire);p.cd=9}
  // 雜兵：約 30 秒後魔王登場
- if(t<1800&&t%Math.max(22,50-lv*6)===0){
+ if(t<1800&&t%Math.max(22,50-lv*3)===0){
   const y=60+Math.random()*420;
-  if(t%5===0||Math.random()<.2)for(let i=0;i<5;i++)foes.push({x:980+i*45,y,b:y,v:4+lv*.3,hp:1,w:i*.6,r:18,squad:1});
-  else foes.push({x:980,y,b:y,v:2.5+lv*.4,hp:2+lv,w:0,r:22});
+  if(t%5===0||Math.random()<.2)for(let i=0;i<5;i++)foes.push({x:980+i*45,y,b:y,v:4+lv*.15,hp:1,w:i*.6,r:18,squad:1});
+  else foes.push({x:980,y,b:y,v:2.5+lv*.2,hp:2+(lv>>1),w:0,r:22});
  }
  if(t===1800){boss={x:1060,y:270,hp:s.hp,max:s.hp,a:0,cast:0,hurt:0};white=20;shake=30}
- foes.forEach(f=>{f.x-=f.v;f.w+=.06;f.y=f.b+Math.sin(f.w)*50;if(lv&&Math.random()<.002*lv&&f.x<900)eb(f.x,f.y,Math.atan2(p.y-f.y,p.x-f.x),3+lv*.4);if(hit(f,p,f.r+10)){f.hp=0;die()}});
+ foes.forEach(f=>{f.x-=f.v;f.w+=.06;f.y=f.b+Math.sin(f.w)*50;if(lv&&Math.random()<.001*lv&&f.x<900)eb(f.x,f.y,Math.atan2(p.y-f.y,p.x-f.x),3+lv*.2);if(hit(f,p,f.r+10)){f.hp=0;die()}});
  if(boss){
-  const b=boss;b.a++;if(b.cast)b.cast--;if(b.hurt)b.hurt--;if(b.x>780)b.x-=3;b.y=270+Math.sin(b.a*(.015+lv*.003))*170;
+  const b=boss;b.a++;if(b.cast)b.cast--;if(b.hurt)b.hurt--;if(b.x>780)b.x-=3;b.y=270+Math.sin(b.a*(.015+lv*.0015))*170;
   const aim=Math.atan2(p.y-b.y,p.x-b.x),k=s.p==='all'?['fan','aim','ring','spiral'][Math.floor(b.a/240)%4]:s.p;
   if(b.x<=780&&!b.dying){
    if(k==='fan'&&b.a%70===0||k==='aim'&&b.a%90===0||k==='ring'&&b.a%80===0||k==='spiral'&&b.a%60===0){b.cast=28;ring(b.x-60,b.y-40,'#ffd45a');boom(b.x-60,b.y-40,20,'#c77dff')}
@@ -87,7 +104,7 @@ function update(){
  });
  if(boss&&boss.hp<=0){const b=boss;if(!b.dying){b.dying=110;eshots=[]}b.dying--;shake=12;
   if(b.dying%9===0){const x=b.x+Math.random()*140-70,y=b.y+Math.random()*180-90;boom(x,y,40,'#ff9d3b',8);ring(x,y,'#fff');white=5}
-  if(!b.dying){score+=5000*(lv+1);boss=null;st=lv===4?'win':'clear'}}
+  if(!b.dying){score+=5000*(lv+1);boss=null;st=lv===9?'win':'clear';lock=performance.now()+1500;keys={};drag=null}}
  eshots.forEach(b=>{b.x+=b.vx;b.y+=b.vy;if(hit(b,p,11)){b.dead=1;die()}});
  items.forEach(i=>{i.x-=2;if(hit(i,p,34)){i.dead=1;score+=50;if(i.k==='力')p.pow=Math.min(3,p.pow+1);if(i.k==='速')p.spd=Math.min(8,p.spd+1);if(i.k==='影')p.opt=Math.min(2,p.opt+1);if(i.k==='盾')p.sh=3;if(i.k==='血')p.hp=Math.min(5,p.hp+2);ring(i.x,i.y,'#8dffb0')}});
  const on=o=>!o.dead&&o.x>-60&&o.x<1400&&o.y>-40&&o.y<580;
@@ -123,8 +140,8 @@ function arm(sx,sy,a,w,skin){
  g.restore();dot(hx,hy,9,skin);
 }
 function god(b){
- const skin=b.hurt?'#fff':['#2b2f45','#3f7a4a','#b9773f','#a8432f','#d29145'][lv],sw=Math.sin(b.a/13),c=b.cast/28;
- const w=[['staff','ankh'],['spear','khopesh'],['spear','ankh'],['khopesh','khopesh'],['staff','orb']][lv];
+ const skin=b.hurt?'#fff':['#2b2f45','#3f7a4a','#b9773f','#a8432f','#3a3a42','#2f6f8f','#c98a5a','#c9772f','#4f8a55','#d29145'][lv],sw=Math.sin(b.a/13),c=b.cast/28;
+ const w=[['staff','ankh'],['spear','khopesh'],['spear','ankh'],['khopesh','khopesh'],['ankh','khopesh'],['staff','ankh'],['orb','ankh'],['spear','orb'],['staff','khopesh'],['staff','orb']][lv];
  g.save();g.translate(b.x,b.y+Math.sin(b.a/20)*6);
  g.save();g.rotate(b.a/60);g.strokeStyle=b.cast?'#fff2a0':'#e2b23c88';g.lineWidth=3;for(const r of[105,122]){g.beginPath();g.arc(0,0,r+c*14,0,7);g.stroke()}
  for(let i=0;i<12;i++){g.rotate(.5236);line(g.strokeStyle,3,[[105,0],[122+c*30,0]])}g.restore();
@@ -138,16 +155,25 @@ function god(b){
   [[14,-92],[-72,-78],[-68,-68],[-20,-68],[-62,-58],[-10,-50],[20,-60]],
   [[14,-96],[-18,-90],[-40,-72],[-38,-58],[-26,-68],[-12,-52],[20,-60]],
   [[16,-90],[-14,-88],[-60,-58],[-50,-50],[-10,-56],[20,-60],[22,-128],[4,-124]],
+  [[14,-92],[18,-126],[0,-100],[-18,-124],[-20,-90],[-42,-70],[-34,-56],[-10,-52],[20,-60]],
+  [[14,-96],[-14,-92],[-40,-80],[-64,-62],[-74,-38],[-56,-58],[-32,-68],[-10,-56],[20,-60]],
+  [[14,-96],[-20,-92],[-30,-72],[-46,-62],[-40,-50],[-10,-50],[20,-60]],
+  [[14,-94],[10,-114],[-2,-98],[-28,-92],[-44,-70],[-34,-54],[-10,-50],[20,-60]],
+  [[14,-94],[-16,-94],[-28,-76],[-26,-58],[-14,-50],[-10,-26],[-2,-50],[20,-60]],
   [[14,-96],[-18,-90],[-40,-72],[-38,-58],[-26,-68],[-12,-52],[20,-60]]][lv];
- poly(skin,head);dot(-10,-78,6,'#ffd45a');dot(-11,-78,2.5,'#b00');
+ if(lv===7)dot(2,-78,44,'#6e2f10');
+ poly(skin,head);
+ if(lv===6){g.strokeStyle='#f4efe2';g.lineWidth=9;g.beginPath();g.arc(0,-126,30,.1,3.04);g.stroke();dot(0,-120,17,'#ff6a2a')}
+ if(lv===7)dot(2,-126,19,'#ff3d2a');
+ if(lv===8){poly('#f4efe2',[[-14,-94],[-4,-146],[8,-146],[18,-94]]);dot(2,-146,8,'#e2b23c');poly('#3fe0c0',[[-14,-94],[-34,-134],[-8,-118]]);poly('#3fe0c0',[[18,-94],[38,-134],[12,-118]])}dot(-10,-78,6,'#ffd45a');dot(-11,-78,2.5,'#b00');
  if(lv===2){poly('#f4efe2',[[-12,-98],[-2,-138],[14,-138],[22,-96]]);poly('#d4483b',[[10,-100],[30,-126],[30,-94]])}
- if(lv===4){dot(2,-122,27,'#ff6a2a');dot(2,-122,15,'#ffd45a')}
+ if(lv===9){dot(2,-122,27,'#ff6a2a');dot(2,-122,15,'#ffd45a')}
  arm(-34,-28,2.7+sw*.8+c*1.3,w[0],skin);
  g.restore();
 }
 function draw(){
  const s=S[lv];g.save();if(shake&&!calm&&st==='play')g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);scene(s,st==='title'?performance.now()/30:t*2);
- if(st==='title'){g.restore();ship(480,300);txt('羽蛇戰機：眾神之海',480,130,52,'#ffe9a8');txt('瑪雅戰機飛越希臘海域，迎戰埃及五神',480,200,24);txt('點擊畫面或按空白鍵出擊',480,390,26);return}
+ if(st==='title'){g.restore();ship(480,300);txt('羽蛇戰機：眾神之海',480,130,52,'#ffe9a8');txt('瑪雅戰機飛越希臘海域，迎戰埃及十神',480,200,24);txt('點擊畫面或按空白鍵出擊',480,390,26);return}
  foes.forEach(f=>{dot(f.x,f.y,f.r,f.squad?'#b8432f':'#8c5a2b');dot(f.x,f.y,f.r*.65,'#e2b23c');dot(f.x-4,f.y,f.r*.3,'#17253d');dot(f.x-6,f.y-2,3,'#fff')});
  items.forEach(i=>{dot(i.x,i.y,17,'#c9a24a');txt(i.k,i.x,i.y,20)});
  if(boss){const b=boss;god(b);
@@ -167,7 +193,11 @@ function draw(){
  for(let i=0;i<5;i++){g.fillStyle=i<p.hp?(p.hp<3?'#ff4d3d':'#3fe08a'):'#0007';g.fillRect(16+i*30,44,26,14);g.strokeStyle='#fff';g.lineWidth=2;g.strokeRect(16+i*30,44,26,14)}
  txt(`分數 ${score}`,16,24,20,'#fff','left');txt(`第 ${lv+1} 關　殘機 ${p.lives}　火力 ${p.pow}`,944,24,20,'#fff','right');
  if(flash&&st==='play'){txt(`第 ${lv+1} 關　${s.n}`,480,230,40,'#ffe9a8');txt(`守關神：${s.boss}`,480,285,24)}
- const m={pause:['暫停','點擊或按空白鍵繼續'],clear:[`${s.boss} 已擊敗`,'點擊或按空白鍵前往下一關'],over:['戰機墜落','點擊或按空白鍵從本關再戰'],win:['五神盡伏，通關！',`總分 ${score}，點擊再玩一次`]}[st];
+ const m={pause:['暫停','點擊或按空白鍵繼續'],clear:[`${s.boss} 已擊敗`,'點擊或按空白鍵前往下一關'],over:['戰機墜落','點擊或按空白鍵從本關再戰'],win:['十神盡伏，通關！',`總分 ${score}，點擊再玩一次`]}[st];
+ if(st==='clear'||st==='win'){g.fillStyle='#0b1430e6';g.fillRect(0,0,960,540);g.strokeStyle='#c9a24a';g.lineWidth=4;g.strokeRect(70,40,820,460);
+  txt(`${s.boss}的故事`,480,95,36,'#ffe9a8');STORY[lv].forEach((l,i)=>txt(l,480,175+i*50,24));
+  txt(st==='win'?`十神盡伏，通關！總分 ${score}`:`${s.boss} 已擊敗，分數 ${score}`,480,400,22,'#8dffb0');
+  txt(st==='win'?'點擊或按空白鍵再玩一次':'讀完後，點擊或按空白鍵前往下一關',480,455,22);return}
  if(m){g.fillStyle='#0009';g.fillRect(0,0,960,540);txt(m[0],480,230,48,'#ffe9a8');txt(m[1],480,310,24)}
 }
 let last=0,acc=0;
