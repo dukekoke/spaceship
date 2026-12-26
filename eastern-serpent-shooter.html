@@ -91,9 +91,14 @@ function update(){
  // 青龍：每關中段來襲，撞擊與龍焰都扣 3 格
  if(t===700){dragon={a:0,hp:70+lv*10,max:70+lv*10,seg:[]};shake=25;white=12}
  if(dragon){const d=dragon;d.a++;const off=Math.max(0,400-d.a*4)+Math.max(0,t-1550)*6,hx=640+Math.sin(d.a/80)*200+off;
-  d.seg=[];for(let i=0;i<18;i++)d.seg.push({x:hx+i*22,y:270+Math.sin((d.a-i*7)/45)*180+Math.sin((d.a-i*7)/13)*14});
+  // 噴火週期：移到右側定位、蓄力（預警）、噴出火柱
+  const c=d.a<120?-1:(d.a-120)%240;if(c===0){d.on=t<1400;d.ly=Math.max(80,Math.min(460,p.y))}
+  const h=d.on&&c>=0?Math.max(0,Math.min(1,c/30,(150-c)/30)):0;
+  d.charge=d.on&&c>=20&&c<80;d.fire=d.on&&c>=80&&c<125;
+  d.seg=[];for(let i=0;i<18;i++){const k=h*Math.max(0,1-i/12),y=270+Math.sin((d.a-i*7)/45)*180+Math.sin((d.a-i*7)/13)*14;d.seg.push({x:hx*(1-h)+(850+off)*h+i*22,y:y*(1-k)+(d.ly||270)*k})}
   d.x=d.seg[0].x;d.y=d.seg[0].y;
-  if(d.a>110&&d.a%100===0&&t<1550){const m=Math.atan2(p.y-d.y,p.x-d.x);for(const k of[-.22,0,.22])eshots.push({x:d.x-30,y:d.y,vx:Math.cos(m+k)*4.5,vy:Math.sin(m+k)*4.5,dm:3});boom(d.x-30,d.y,22,'#7dff6a')}
+  if(d.on&&c===80){white=14;boom(d.x-46,d.y+8,50,'#ff3a1a',9);ring(d.x-46,d.y+8,'#ff6a3d')}
+  if(d.fire){shake=8;const bx=Math.random()*(d.x-50);boom(bx,d.y+8,3,Math.random()<.5?'#ff4a1a':'#9fdcff',6);if(p.x<d.x-30&&Math.abs(p.y-d.y-8)<38)die(3)}
   if(d.seg.some((q,i)=>hit(q,p,i?22:40)))die(3);
   for(const h of shots)if(!h.dead&&d.x<940&&d.seg.some((q,i)=>hit(h,q,i?20:38))){d.hp-=h.d;h.dead=1;boom(h.x,h.y,4,'#c8ff9a',3)}
   if(d.hp<=0){d.seg.forEach(q=>boom(q.x,q.y,14,'#5dff7a',7));ring(d.x,d.y,'#c8ff9a');score+=3000;items.push({x:Math.min(d.x,900),y:d.y,k:'血'},{x:Math.min(d.x+60,940),y:d.y,k:'力'});shake=25;dragon=null}
@@ -186,11 +191,20 @@ function drawDragon(d){
  for(const k of[-40,-28,-16])poly('#fff',[[x+k,y],[x+k+7,y],[x+k+3,y+10]]);
  dot(x-6,y-16,9,'#ffd45a');dot(x-8,y-16,4,'#b00');dot(x-46,y-10,3,'#123');
 }
+function breath(d){
+ const x=d.x-46,y=d.y+8,r=()=>Math.random()-.5;
+ if(d.charge){if(d.a%10<6){g.setLineDash([18,12]);line('#ff3a1a',3,[[0,y],[x,y]]);g.setLineDash([])}dot(x,y,10+Math.random()*16,'#ff3a1acc');dot(x,y,7,'#fff2a0')}
+ const zig=(c,w,amp)=>{const a=[[x,y]];for(let q=x-40;q>-40;q-=40)a.push([q,y+r()*amp]);line(c,w,a)};
+ if(d.charge)for(let i=0;i<3;i++)line('#bfe8ff',2,[[x,y],[x+r()*60,y+r()*60],[x+r()*110,y+r()*110]]);
+ if(!d.fire)return;
+ for(const [h,c] of[[76,'#ff1a0055'],[52,'#e81408'],[28,'#ff6a1a'],[10,'#fff0c0']]){const j=r()*8;g.fillStyle=c;g.fillRect(0,y-(h+j)/2,x,h+j);dot(x,y,(h+j)*.6,c)}
+ zig('#6ec8ff',6,90);zig('#ffffff',2,90);zig('#c9a0ff',3,120);zig('#ffffff',2,50);
+}
 function draw(){
  const s=S[lv];g.save();if(shake&&!calm&&st==='play')g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);scene(s,st==='title'?performance.now()/30:t*2);
  if(st==='title'){g.restore();ship(480,300);txt('羽蛇戰機：東方妖界',480,130,52,'#ffe9a8');txt('瑪雅戰機闖入東方山河，迎戰十大魔王',480,200,24);txt('點擊畫面或按空白鍵出擊',480,390,26);return}
  foes.forEach(f=>{dot(f.x,f.y,f.r,f.squad?'#b8432f':'#8c5a2b');dot(f.x,f.y,f.r*.65,'#e2b23c');dot(f.x-4,f.y,f.r*.3,'#17253d');dot(f.x-6,f.y-2,3,'#fff')});
- if(dragon){drawDragon(dragon);g.fillStyle='#0008';g.fillRect(280,48,400,12);g.fillStyle='#2fae55';g.fillRect(280,48,400*Math.max(0,dragon.hp)/dragon.max,12);txt('青龍',480,78,20,'#c8ff9a');if(dragon.a<150)txt('強敵來襲：青龍（攻擊扣 3 格血）',480,130,28,'#c8ff9a')}
+ if(dragon){drawDragon(dragon);breath(dragon);g.fillStyle='#0008';g.fillRect(280,48,400,12);g.fillStyle='#2fae55';g.fillRect(280,48,400*Math.max(0,dragon.hp)/dragon.max,12);txt('青龍',480,78,20,'#c8ff9a');if(dragon.a<150)txt('強敵來襲：青龍（攻擊扣 3 格血）',480,130,28,'#c8ff9a')}
  items.forEach(i=>{dot(i.x,i.y,17,'#c9a24a');txt(i.k,i.x,i.y,20)});
  if(boss){const b=boss;god(b);
   g.fillStyle='#0008';g.fillRect(280,48,400,12);g.fillStyle='#d4483b';g.fillRect(280,48,400*Math.max(0,b.hp)/b.max,12);txt(s.boss,480,78,20)}
