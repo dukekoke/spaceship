@@ -28,7 +28,7 @@ canvas{width:100%;max-width:max(320px,calc((100vh - 200px)*2));margin:auto;aspec
 <canvas id="c" width="900" height="450"></canvas>
 <div id="pad"><div><button data-k="w" style="grid-area:1/2" aria-label="跳">▲</button><button data-k="a" style="grid-area:2/1" aria-label="左">◀</button><button data-k="s" style="grid-area:2/2">防</button><button data-k="d" style="grid-area:2/3" aria-label="右">▶</button></div>
 <div><button data-k="k" style="grid-area:1/3">踢</button><button id="sp" data-k="l" style="grid-area:1/2">必殺</button><button data-k="j" style="grid-area:2/2">拳</button></div></div>
-<p id="status">鍵盤：A、D 移動，W 跳，J 出拳，K 踢腿，S 防禦，L 必殺技（命中 3 次後可用）。</p>
+<p id="status">鍵盤：A、D 移動，W 跳，J 出拳，K 踢腿，S 防禦，L 必殺技（命中 2 次後可用）。</p>
 </main>
 <script>
 const $=id=>document.getElementById(id),g=$('c').getContext('2d');
@@ -36,10 +36,10 @@ const MOVE={punch:{dur:.28,reach:75,dmg:6},kick:{dur:.45,reach:100,dmg:11}};
 const make=x=>({x,y:0,vy:0,face:x<450?1:-1,st:'idle',t:0,seq:0,hp:100,combo:0});
 let myDone=0;
 // 招名,傷害,距離,高度,突進,擊退,暈眩秒,回血,跳躍,全方向,破防,特效
-const SP=['軌道支援,24,420,300,0,40,0,0,0,0,1,rain','深海漩渦,20,280,160,0,-120,.5,0,0,1,0,ring','量子瞬步,22,130,100,260,50,0,0,0,1,0,slash','千刃旋舞,25,150,140,0,70,0,0,400,1,0,slash','飛拳砲,23,480,80,0,120,0,0,0,0,0,beam','獵食飛撲,24,120,200,220,40,0,8,520,0,0,slash','反重力場,18,260,300,0,30,1,0,0,1,0,ring','系統當機,12,500,120,0,0,1.8,0,0,0,1,beam','重力崩壞,30,220,120,0,90,.4,0,0,1,1,ring','殲滅雷射,27,900,60,0,60,0,0,0,0,1,beam','星雲新星,26,230,200,0,110,0,0,0,1,0,ring','磁軌狙擊,29,900,45,-60,80,0,0,0,0,0,beam','影分身斬,21,110,100,330,30,.6,0,0,1,0,slash','熔岩噴發,28,240,220,0,150,0,0,0,1,0,rain','絕對零度,15,300,200,0,0,1.5,0,0,1,0,ring','吸血協定,18,350,90,0,-60,0,15,0,0,0,beam','蟲群侵蝕,20,380,180,0,20,.8,10,0,0,0,rain','時間回溯,10,200,200,-120,100,.5,30,0,1,0,ring','日輪審判,27,600,400,0,50,0,0,300,1,0,rain','暗影處決,34,100,90,150,60,0,0,0,0,1,slash'].map(s=>s.split(',').map((v,i)=>i&&i<11?+v:v));
+const SP=['軌道支援,24,420,300,0,40,0,0,0,0,1,rain','深海漩渦,20,280,160,0,-120,.5,0,0,1,0,ring','量子瞬步,22,130,100,260,50,0,0,0,1,0,slash','千刃旋舞,25,150,140,0,70,0,0,400,1,0,slash','飛拳砲,23,480,80,0,120,0,0,0,0,0,beam','獵食飛撲,24,120,200,220,40,0,8,520,0,0,slash','反重力場,18,260,300,0,30,1,0,0,1,0,ring','系統當機,12,500,120,0,0,1.8,0,0,0,1,beam','重力崩壞,30,220,120,0,90,.4,0,0,1,1,ring','殲滅雷射,27,900,60,0,60,0,0,0,0,1,beam','星雲新星,26,230,200,0,110,0,0,0,1,0,ring','磁軌狙擊,29,900,45,-60,80,0,0,0,0,0,beam','影分身斬,21,110,100,330,30,.6,0,0,1,0,slash','熔岩噴發,28,240,220,0,150,0,0,0,1,0,rain','絕對零度,15,300,200,0,0,1.5,0,0,1,0,ring','吸血協定,18,350,90,0,-60,0,15,0,0,0,beam','蟲群侵蝕,20,380,180,0,20,.8,10,0,0,0,rain','時間回溯,10,300,200,-120,100,.5,30,0,1,0,ring','日輪審判,27,600,400,0,50,0,0,300,1,0,rain','暗影處決,34,100,90,150,60,0,0,0,0,1,slash'].map(s=>s.split(',').map((v,i)=>i&&i<11?+v:v));
 function hit(a,v){
   const r=strike(a,v);
-  if(a.st!=='special'&&r===2)a.combo=Math.min(3,a.combo+1);
+  if(a.st!=='special'&&r===2)a.combo=Math.min(2,a.combo+1);
 }
 const O=(x,y,r,fill)=>{g.beginPath();g.arc(x,y,Math.max(1,r),0,7);fill?g.fill():g.stroke()};
 const L=(...p)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()};
@@ -112,9 +112,10 @@ for(const m of ['cpu','net'])$(m).onclick=()=>{
 function control(f,k,other,dt){
   if(f.t>0){f.t-=dt;if(f.t<=0)f.st='idle'}
   if(f.t<=0){
-    if(k.l&&f.combo>=3){
+    if(k.l&&f.combo>=2){
       const s=SP[idx(f.c)];f.st='special';f.t=.7;f.seq++;f.combo=0;
-      f.x=Math.max(40,Math.min(860,f.x+f.face*s[4]));f.hp=Math.min(100,f.hp+s[7]);if(s[8]&&!f.y)f.vy=s[8];
+      const ahead=(other.x-f.x)*f.face,dash=s[4]>0&&ahead>0?Math.min(s[4],Math.max(0,ahead-60)):s[4];
+      f.x=Math.max(40,Math.min(860,f.x+f.face*dash));f.hp=Math.min(100,f.hp+s[7]);if(s[8]&&!f.y)f.vy=s[8];
     }
     else if(k.j||k.k){f.st=k.j?'punch':'kick';f.t=MOVE[f.st].dur;f.seq++}
     else if(k.s&&!f.y)f.st='block';
@@ -284,7 +285,7 @@ function frame(t){
       if((think-=dt)<0){
         think=.18;const far=Math.abs(me.x-foe.x)>85,r=Math.random();
         ai={};
-        if(foe.combo>=3&&Math.abs(me.x-foe.x)<220)ai.l=1;
+        if(foe.combo>=2&&Math.abs(me.x-foe.x)<220)ai.l=1;
         else if(far)ai[me.x<foe.x?'a':'d']=1;
         else if(r<.25)ai.j=1;else if(r<.4)ai.k=1;else if(r<.6)ai.s=1;
       }
@@ -314,8 +315,8 @@ function frame(t){
   if(!waiting)draw(b,swap?'#ff5a4d':'#4dc3ff',lb);
   effects(a,0);if(!waiting)effects(b,1);drawFx(dt);g.restore();
   bar(20,swap?b.hp:a.hp,'#ff5a4d');bar(520,swap?a.hp:b.hp,'#4dc3ff');
-  [swap?b:a,swap?a:b].forEach((f,i)=>{for(let j=0;j<3;j++){g.fillStyle=j<(f.combo||0)?'#ffd166':'#0008';g.fillRect((i?520:20)+j*34,48,28,9)}});
-  $('sp').style.opacity=me.combo>=3?1:.35;
+  [swap?b:a,swap?a:b].forEach((f,i)=>{for(let j=0;j<2;j++){g.fillStyle=j<(f.combo||0)?'#ffd166':'#0008';g.fillRect((i?520:20)+j*34,48,28,9)}});
+  $('sp').style.opacity=me.combo>=2?1:.35;
   g.fillStyle='#fff';g.font='30px sans-serif';g.textAlign='center';
   g.fillText(spectate?'觀戰中':waiting?(room?'等待另一位玩家…':'目前無法連線'):msg,450,100);
   if(room&&t-sent>50){
